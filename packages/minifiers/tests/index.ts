@@ -1,6 +1,10 @@
 import { describe } from 'manten';
 
-describe('minifiers', async () => {
+await describe('minifiers', async () => {
 	await import('./specs/minifiers.ts');
 	await import('./specs/parity.ts');
+});
+
+await describe('semantics', async () => {
+	await import('./specs/semantics.ts');
 });

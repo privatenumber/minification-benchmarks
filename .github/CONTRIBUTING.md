@@ -50,6 +50,14 @@ pnpm bench-compare --minifiers esbuild,oxc-minify,swc --artifacts react --runs 3
 
 All three commands accept `--help`.
 
+### Check JavaScript semantics
+
+Run `pnpm bench-semantics` to compare each minifier's output with the original behavior of small JavaScript test cases. `FAIL` means the output did not preserve the expected behavior. `PARSE` means the minifier failed to produce code. The matrix lists unavailable tools separately and does not change the saved benchmark results.
+
+```sh
+pnpm bench-semantics --minifier esbuild --minifier swc --json
+```
+
 ## Update the README
 
 ```sh

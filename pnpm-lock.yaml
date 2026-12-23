@@ -233,6 +233,9 @@ importers:
       '@cminify/cminify-linux-x64':
         specifier: ^3.0.1
         version: 3.0.1
+      '@minification-benchmarks/artifacts':
+        specifier: workspace:*
+        version: link:../artifacts
       '@minification-benchmarks/utils':
         specifier: workspace:*
         version: link:../utils
@@ -270,9 +273,6 @@ importers:
         specifier: ^3.19.3
         version: 3.19.3
     devDependencies:
-      '@minification-benchmarks/artifacts':
-        specifier: workspace:*
-        version: link:../artifacts
       '@types/uglify-js':
         specifier: ^3.17.0
         version: 3.17.5
