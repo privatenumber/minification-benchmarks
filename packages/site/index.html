@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>JS Minification Benchmarks: Pareto Frontier &amp; Release History</title>
+		<meta
+			name="description"
+			content="Interactive Pareto frontier explorer, scale-free size-vs-speed trade-off scoring, subset comparison, and historical release progressions for JavaScript minifiers."
+		/>
+		<script>
+			(() => {
+				try {
+					const stored = localStorage.getItem('minbench-theme');
+					const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+					const resolved = stored === 'light' || stored === 'dark'
+						? stored
+						: (prefersDark ? 'dark' : 'light');
+					document.documentElement.dataset.theme = resolved;
+				} catch {}
+			})();
+		</script>
+	</head>
+	<body>
+		<div id="app"></div>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

@@ -14,11 +14,13 @@
 		"bench-all": "node packages/bench/benchmark-all/cli.ts",
 		"bench-compare": "node packages/bench/compare/cli.ts",
 		"bench-semantics": "node packages/minifiers/semantics/cli.ts",
-		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts && node packages/artifacts/tests/index.ts && node packages/data/tests/index.ts",
+		"site:dev": "pnpm --filter @minification-benchmarks/site dev",
+		"site:build": "pnpm --filter @minification-benchmarks/site build",
+		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts && node packages/artifacts/tests/index.ts && node packages/data/tests/index.ts && node packages/site/tests/index.ts",
 		"update-readme": "node --env-file-if-exists=.env packages/data/update-readme/index.ts",
 		"audit-ai": "node --env-file-if-exists=.env packages/data/scripts/audit-ai-analysis.ts",
-		"lint": "lintroll --cache . --ignore-pattern ./packages/data/data/data.json",
-		"type-check": "tsc"
+		"lint": "lintroll --cache . --ignore-pattern ./packages/data/data/data.json --ignore-pattern ./packages/site/dist --ignore-pattern ./packages/site/src/generated",
+		"type-check": "tsc && pnpm --filter @minification-benchmarks/site type-check"
 	},
 	"devDependencies": {
 		"@minification-benchmarks/artifacts": "workspace:*",

@@ -16,4 +16,7 @@
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true,
 	},
+	"exclude": [
+		"packages/site",
+	],
 }

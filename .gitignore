@@ -37,3 +37,7 @@ docker_tag
 
 # Artifact comment-stripped sidecars
 *.no-comments.*
+
+# Interactive explorer site generated artifacts
+packages/site/dist/
+packages/site/src/generated/
