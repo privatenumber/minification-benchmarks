@@ -34,3 +34,6 @@ docker_tag
 
 # skills-npm
 **/skills/npm-*
+
+# Artifact comment-stripped sidecars
+*.no-comments.*

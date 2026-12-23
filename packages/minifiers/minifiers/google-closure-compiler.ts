@@ -1,5 +1,8 @@
 import Compiler from 'google-closure-compiler';
+import { getNativeImagePath } from 'google-closure-compiler/lib/utils.js';
 import { createMinifier } from '../utils/create-minifier.ts';
+
+const nativeImagePath = getNativeImagePath();
 
 export default createMinifier(
 	'google-closure-compiler',
@@ -21,22 +24,27 @@ export default createMinifier(
 				parse_inline_source_maps: false,
 				language_in: 'ECMASCRIPT_NEXT',
 				language_out: 'ECMASCRIPT_NEXT',
-				assume_function_wrapper: true,
+				charset: 'utf8',
 				emit_use_strict: false,
 				compilation_level: 'SIMPLE',
 			});
 
-			const code = await new Promise((resolve, reject) => {
+			// Prefer the bundled GraalVM native binary when available on this platform,
+			// falling back to the JVM JAR only when no native binary is installed.
+			if (nativeImagePath) {
+				compiler.JAR_PATH = null;
+				compiler.javaPath = nativeImagePath;
+			}
+
+			return await new Promise<string>((resolve, reject) => {
 				compiler.run((exitCode, stdOut, stdError) => {
-					if (exitCode > 0) {
-						reject(stdError);
+					if (exitCode !== 0) {
+						reject(new Error(stdError || `google-closure-compiler exited with code ${exitCode}`));
 						return;
 					}
 					resolve(stdOut);
 				});
 			});
-
-			return code as string;
 		},
 	},
 );

@@ -1,8 +1,13 @@
-import fs from 'fs/promises';
-import path from 'path';
-import assert from 'assert';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert';
 import { cli } from 'cleye';
-import { getMinifier, type MinifierFunction } from '@minification-benchmarks/minifiers';
+import {
+	getMinifier,
+	measureMinifier,
+	type MinifierFunction,
+	type MinifierLoaded,
+} from '@minification-benchmarks/minifiers';
 import { loadArtifact } from '@minification-benchmarks/artifacts';
 import { logResult, logError } from './log.ts';
 import type { Minified } from './types.ts';
@@ -11,29 +16,19 @@ import type { Minified } from './types.ts';
 process.env.NO_COLOR = '1';
 
 const runMinifier = async (
-	minifier: MinifierFunction,
+	minifier: MinifierLoaded,
+	minifierInstance: MinifierFunction,
 	code: string,
 	filePath: string,
 ): Promise<Minified> => {
-	const startTime = process.hrtime();
-	let minifiedCode: string;
 	try {
-		minifiedCode = await minifier({
+		return await measureMinifier(minifier, minifierInstance, {
 			code,
 			filePath,
 		});
-		if (minifiedCode === '') {
-			throw new Error('Empty output');
-		}
 	} catch (error) {
 		return logError(error, 'minification');
 	}
-
-	const elapsed = process.hrtime(startTime);
-	return {
-		code: minifiedCode,
-		time: (elapsed[0] * 1000) + (elapsed[1] / 1e6),
-	};
 };
 
 const argv = cli({
@@ -101,7 +96,12 @@ try {
 	logError(error, 'pre-validation');
 }
 
-const minified = await runMinifier(minifierInstance, artifact.code!, artifact.fullFilePath);
+const minified = await runMinifier(
+	minifier,
+	minifierInstance,
+	artifact.code!,
+	artifact.fullFilePath,
+);
 
 try {
 	await artifact.validate(minified.code);

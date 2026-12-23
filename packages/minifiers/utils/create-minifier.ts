@@ -1,12 +1,24 @@
 import { loadPackageJson, getPackageJsonMeta } from './package-json.ts';
 import { loadComposerInstalled, getMeta } from './composer.ts';
 
+export type MinifySubject = {
+	code: string;
+	filePath: string;
+};
+
 export type MinifierFunction = (
-	minifySubject: {
-		code: string;
-		filePath: string;
-	},
-) => Promise<string>;
+	minifySubject: MinifySubject,
+) => Promise<string> | string;
+
+export type MinifierHooks = {
+	setup?: () => Promise<void> | void;
+	teardown?: () => Promise<void> | void;
+};
+
+export type MinifiedResult = {
+	code: string;
+	time: number;
+};
 
 type Instances = Record<string, MinifierFunction>;
 
@@ -24,6 +36,10 @@ export class Minifier {
 
 	instances: Instances;
 
+	setup?: () => Promise<void> | void;
+
+	teardown?: () => Promise<void> | void;
+
 	meta?: MetaData;
 
 	configHash?: string;
@@ -31,9 +47,12 @@ export class Minifier {
 	constructor(
 		name: string,
 		instances: Instances,
+		hooks?: MinifierHooks,
 	) {
 		this.name = name;
 		this.instances = instances;
+		this.setup = hooks?.setup;
+		this.teardown = hooks?.teardown;
 	}
 
 	async loadMeta(
@@ -65,4 +84,30 @@ export type MinifierLoaded = {
 export const createMinifier = (
 	minifierName: string,
 	instances: Instances,
-) => new Minifier(minifierName, instances);
+	hooks?: MinifierHooks,
+) => new Minifier(minifierName, instances, hooks);
+
+export const measureMinifier = async (
+	minifier: Pick<Minifier, 'setup' | 'teardown'>,
+	instance: MinifierFunction,
+	minifySubject: MinifySubject,
+): Promise<MinifiedResult> => {
+	await minifier.setup?.();
+
+	try {
+		const startTime = process.hrtime();
+		const code = await instance(minifySubject);
+		const elapsed = process.hrtime(startTime);
+
+		if (code === '') {
+			throw new Error('Empty output');
+		}
+
+		return {
+			code,
+			time: (elapsed[0] * 1000) + (elapsed[1] / 1e6),
+		};
+	} finally {
+		await minifier.teardown?.();
+	}
+};
