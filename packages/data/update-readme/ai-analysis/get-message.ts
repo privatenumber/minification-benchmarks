@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { byteSize } from '../../utils/byte-size.ts';
 import { formatMs } from '../formatting.ts';
 import { getChampion, isEliminated, type AnalyzedData } from '../analyzed-data.ts';
+import type { Rounds } from './rounds.ts';
 
 type Eliminated = Record<string, {
 	reason: string;
@@ -37,6 +38,7 @@ export const getMessage = (
 	minifiers: MinifierLoaded[],
 	publishDates: Map<string, Date>,
 	data: AnalyzedData,
+	rounds: Rounds,
 ) => {
 	const eliminated = getEliminated(data);
 	const { champion, standings } = getChampion(data);
@@ -59,9 +61,10 @@ export const getMessage = (
 
 	# Race results
 	${
-		data.slice()
-			.sort(([, artifactA], [, artifactB]) => artifactA.gzipSize - artifactB.gzipSize)
-			.map(([artifactName, artifact], artifactIndex) => {
+		rounds
+			.map(({
+				name: artifactName, artifact, winners, facts,
+			}, artifactIndex) => {
 				const round = artifactIndex + 1;
 
 				const rankings: {
@@ -70,17 +73,16 @@ export const getMessage = (
 					minzippedBytes: number;
 					time: number;
 				}[] = [];
-				const bestScore = artifact.minifiedWithScores[0]?.score;
-				const mostBalanced = artifact.minifiedWithScores
-					.filter(({ minifier, score }) => 'data' in minifier.result && score === bestScore)
-					.map(({ minifierName, minifier }) => [minifierName, minifier] as const);
+				const mostBalanced = winners.map(
+					({ minifierName, minifier }) => [minifierName, minifier] as const,
+				);
 				const candidates = [
 					['Best gzip compression', artifact.bestMinzipped],
 					['Fastest', artifact.bestSpeed],
 					['Most balanced', mostBalanced],
 				] as const;
-				for (const [label, winners] of candidates) {
-					for (const [minifierName, minifier] of winners) {
+				for (const [label, leaders] of candidates) {
+					for (const [minifierName, minifier] of leaders) {
 						if ('data' in minifier.result) {
 							rankings.push({
 								label,
@@ -108,6 +110,7 @@ export const getMessage = (
 
 				return outdent`
 				## Round ${round}: npm package "${artifactName}" (${byteSize(artifact.gzipSize).toString()} gzipped)
+				${facts}
 				${
 					rankings.map(({
 						label, minifier, minzippedBytes, time,

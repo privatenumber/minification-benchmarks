@@ -198,8 +198,8 @@ const getScoredMinifiers = (
 	};
 };
 
-export const getAnalyzedData = (): AnalyzedData => {
-	const artifacts = Object.entries(data);
+export const getAnalyzedData = (results = data): AnalyzedData => {
+	const artifacts = Object.entries(results);
 	artifacts.sort((
 		[, { size: sizeA }],
 		[, { size: sizeB }],

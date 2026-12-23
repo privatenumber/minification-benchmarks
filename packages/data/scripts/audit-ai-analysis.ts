@@ -5,7 +5,7 @@ import { generateText } from 'ai';
 import spawn from 'nano-spawn';
 import { getMinifiers, type MinifierLoaded } from '@minification-benchmarks/minifiers';
 import { getAnalyzedData, getChampion } from '../update-readme/analyzed-data.ts';
-import { createAnalysisProvider, getAnalysisPrompt } from '../update-readme/ai-analysis/index.ts';
+import { createAnalysisProvider, generateAnalysis, getAnalysisPrompt } from '../update-readme/ai-analysis/index.ts';
 import { getPublishDates } from '../update-readme/get-publish-dates.ts';
 
 const { flags: values } = cli({
@@ -109,6 +109,7 @@ const champion: string | undefined = savedInputs
 	: getChampion(analyzedData!).champion?.name;
 let names: string[] = savedInputs?.names ?? [];
 let namesDerived = false;
+let current: Awaited<ReturnType<typeof getAnalysisPrompt>> | undefined;
 let prompts: Record<string, { instructions: string;
 	prompt: string; }>;
 let sameData: boolean;
@@ -163,12 +164,15 @@ if (savedInputs) {
 	)));
 	const minifiers = values.dryRun ? baselineMinifiers : await getMinifiers();
 	const publishDates = values.dryRun ? baselinePublishDates : await getPublishDates(minifiers);
-	const current = await getAnalysisPrompt(minifiers, publishDates, analyzedData!);
+	current = await getAnalysisPrompt(minifiers, publishDates, analyzedData!);
 	const { stdout: baselineData } = await spawn('git', ['show', 'd489b93:packages/data/data/data.json']);
 	// nano-spawn strips the final newline that data.json ends with
 	sameData = `${baselineData}\n` === await fs.readFile('packages/data/data/data.json', 'utf8');
 	prompts = {
-		current,
+		current: {
+			instructions: current.instructions,
+			prompt: current.prompt,
+		},
 		baseline,
 	};
 }
@@ -349,10 +353,19 @@ const getResponse = async (job: Job, prefix: string, saved: Result | undefined) 
 			usage: null,
 		};
 	}
+	const model = createAnalysisProvider(`ai-audit-${job.variant}-${job.model}`).chatModel(job.model);
+	const temperature = job.temperature === '0' ? 0 : undefined;
+	if (job.variant === 'current') {
+		const { calls, text, usage } = await generateAnalysis(model, current!, temperature);
+		return {
+			text: [...calls.values(), text].join('\n\n'),
+			usage,
+		};
+	}
 	return generateText({
-		model: createAnalysisProvider(`ai-audit-${job.variant}-${job.model}`).chatModel(job.model),
+		model,
 		...prompts[job.variant],
-		...(job.temperature === '0' ? { temperature: 0 } : {}),
+		temperature,
 	});
 };
 const worker = async () => {
