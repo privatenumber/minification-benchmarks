@@ -2,34 +2,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert';
 import { cli } from 'cleye';
+import { getMinifier } from '@minification-benchmarks/minifiers';
+import { logResult } from './log.ts';
 import {
-	getMinifier,
-	measureMinifier,
-	type MinifierFunction,
-	type MinifierLoaded,
-} from '@minification-benchmarks/minifiers';
-import { loadArtifact } from '@minification-benchmarks/artifacts';
-import { logResult, logError } from './log.ts';
-import type { Minified } from './types.ts';
+	DEFAULT_MINIFIER_TIMEOUT,
+	runSingleBenchmark,
+} from './run-benchmark.ts';
 
 // In case 'node:assert' is used by the artifact tests
 process.env.NO_COLOR = '1';
-
-const runMinifier = async (
-	minifier: MinifierLoaded,
-	minifierInstance: MinifierFunction,
-	code: string,
-	filePath: string,
-): Promise<Minified> => {
-	try {
-		return await measureMinifier(minifier, minifierInstance, {
-			code,
-			filePath,
-		});
-	} catch (error) {
-		return logError(error, 'minification');
-	}
-};
 
 const argv = cli({
 	name: 'benchmark',
@@ -58,65 +39,64 @@ const argv = cli({
 			alias: 's',
 			description: 'Save minified code',
 		},
+
+		skipPreValidation: {
+			type: Boolean,
+			default: false,
+			description: 'Skip pre-validation of the unminified artifact',
+		},
+
+		timeout: {
+			type: Number,
+			alias: 't',
+			default: DEFAULT_MINIFIER_TIMEOUT,
+			description: 'Minification timeout in milliseconds',
+		},
 	},
 });
 
 const {
 	minifier: minifierName,
+	instance: minifierInstanceName,
 	artifact: artifactName,
 	save,
+	skipPreValidation,
+	timeout,
 } = argv.flags;
 
 assert.ok(artifactName, 'Artifact must be passed in');
-const artifact = await loadArtifact(artifactName);
-
 assert.ok(minifierName, 'Minifier must be passed in');
-const minifier = await getMinifier(minifierName);
+assert.ok(Number.isInteger(timeout) && timeout > 0, '--timeout must be a positive integer');
 
-const minifierInstanceName = argv.flags.instance;
+const result = await runSingleBenchmark({
+	artifact: artifactName,
+	minifier: minifierName,
+	instance: minifierInstanceName,
+	skipPreValidation,
+	minifierTimeout: timeout,
+});
 
-const minifierInstances = Object.keys(minifier.instances);
-if (
-	minifierInstanceName !== undefined
-	&& !Object.hasOwn(minifier.instances, minifierInstanceName)
-) {
-	throw new Error(`Unknown minifier instance "${minifierInstanceName}". Available instances: ${minifierInstances.join(', ')}`);
-}
-let minifierInstance: MinifierFunction;
-if (minifierInstances.length === 1) {
-	minifierInstance = minifier.instances[minifierInstances[0]];
-} else {
-	assert.ok(minifierInstanceName, 'Minifier has multiple instances. Specify via --instance');
-	minifierInstance = minifier.instances[minifierInstanceName];
+if ('error' in result) {
+	// eslint-disable-next-line no-console
+	console.error(`\n${JSON.stringify(result)}`);
+	process.exit(1);
 }
 
-try {
-	await artifact.validate();
-} catch (error) {
-	logError(error, 'pre-validation');
-}
+logResult({
+	code: result.code ?? '',
+	time: result.data.time,
+	minifiedBytes: result.data.minifiedBytes,
+	minzippedBytes: result.data.minzippedBytes,
+	brotliBytes: result.data.brotliBytes,
+	zstdBytes: result.data.zstdBytes,
+	maxRSS: result.data.maxRSS,
+});
 
-const minified = await runMinifier(
-	minifier,
-	minifierInstance,
-	artifact.code!,
-	artifact.fullFilePath,
-);
-
-try {
-	await artifact.validate(minified.code);
-} catch (error) {
-	logError(error, 'post-validation');
-}
-
-logResult(minified);
-
-if (save) {
-	const saveToDirectory = path.join('results', artifact.name, minifier.name);
+if (save && result.code !== undefined) {
+	const minifier = await getMinifier(minifierName);
+	const saveToDirectory = path.join('results', artifactName, minifier.name);
 	const saveTo = path.join(saveToDirectory, `${Date.now()}.js`);
 
 	await fs.mkdir(saveToDirectory, { recursive: true });
-	await fs.writeFile(saveTo, minified.code);
-
-	// console.log(`Saved to ${saveTo}`);
+	await fs.writeFile(saveTo, result.code);
 }

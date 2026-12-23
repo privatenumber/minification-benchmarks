@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from 'manten';
 import { createFixture } from 'fs-fixture';
-import { data, hasResults } from '@minification-benchmarks/data';
+import {
+	benchHarnessHash,
+	data,
+	getRunnerMetadata,
+	hasMatchingInputs,
+	hasResults,
+} from '@minification-benchmarks/data';
 import { loadArtifact } from '@minification-benchmarks/artifacts';
 import { getMinifier } from '@minification-benchmarks/minifiers';
 import { Artifact } from '@minification-benchmarks/artifacts/utils/artifact.ts';
@@ -19,7 +25,7 @@ const successResult: BenchmarkResult = {
 	},
 };
 
-test('cache requires the current Node version and a successful result', async () => {
+test('cache requires current Node, hashes, runs, and a successful result', async () => {
 	const artifact = await loadArtifact('react');
 	const minifier = await getMinifier('esbuild');
 	const original = data[artifact.name];
@@ -29,18 +35,29 @@ test('cache requires the current Node version and a successful result', async ()
 			filePath: artifact.filePath,
 			size: artifact.size,
 			gzipSize: artifact.gzipSize,
+			brotliSize: artifact.brotliSize,
+			zstdSize: artifact.zstdSize,
+			artifactContentHash: artifact.contentHash,
+			testFileHash: artifact.testFileHash,
+			runner: getRunnerMetadata(),
 			minified: {
 				[minifier.name]: {
 					minifierPath: minifier.minifierPath!,
 					version: minifier.meta.version,
 					configHash: minifier.configHash!,
+					benchHarnessHash,
 					node: process.version,
 					result: { error: { message: 'protocol failure' } },
 				},
 			},
 		};
-		const cached = data[artifact.name].minified[minifier.name];
+		const cachedArtifact = data[artifact.name];
+		const cached = cachedArtifact.minified[minifier.name];
+
+		// Error results invalidate hasResults, while hasMatchingInputs recognizes unchanged inputs
 		expect(hasResults(artifact, minifier, 'default')).toBe(false);
+		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 2 })).toBe(true);
+
 		cached.result = { error: { message: 'timeout' } };
 		expect(hasResults(artifact, minifier, 'default')).toBe(false);
 		cached.result = {
@@ -50,13 +67,50 @@ test('cache requires the current Node version and a successful result', async ()
 			},
 		};
 		expect(hasResults(artifact, minifier, 'default')).toBe(false);
+
 		cached.result = {
 			data: {
 				...successResult.data,
-				runs: 2,
+				runs: 5,
 			},
 		};
-		expect(hasResults(artifact, minifier, 'default')).toBe(true);
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+
+		// Sample count (runs) mismatch invalidates cache
+		expect(hasResults(artifact, minifier, 'default', { runs: 3 })).toBe(false);
+		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 3 })).toBe(false);
+
+		// artifactContentHash invalidation
+		cachedArtifact.artifactContentHash = 'stale-hash';
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cachedArtifact.artifactContentHash = undefined;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cachedArtifact.artifactContentHash = artifact.contentHash;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+
+		// testFileHash invalidation
+		cachedArtifact.testFileHash = 'stale-test';
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cachedArtifact.testFileHash = undefined;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cachedArtifact.testFileHash = artifact.testFileHash;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+
+		// benchHarnessHash invalidation
+		cached.benchHarnessHash = 'oldharness';
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cached.benchHarnessHash = undefined;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cached.benchHarnessHash = benchHarnessHash;
+		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+
+		// Missing runner metadata invalidates consistent input check
+		cachedArtifact.runner = undefined;
+		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 5 })).toBe(false);
+		cachedArtifact.runner = getRunnerMetadata();
+
+		// Node version invalidation
 		cached.node = 'v0.0.0';
 		expect(hasResults(artifact, minifier, 'default')).toBe(false);
 		cached.node = undefined as unknown as string;

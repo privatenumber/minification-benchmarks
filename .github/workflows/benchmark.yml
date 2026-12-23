@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      force:
+        description: Re-run the full benchmark matrix even when cached inputs match
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -67,22 +72,24 @@ jobs:
           git config user.email github-actions@github.com
 
       # Renovate recreates its branches from the base branch, discarding the
-      # generated results commit. Cache data.json so the benchmark only re-runs
-      # measurements whose inputs changed.
+      # generated results commit. Cache data.json keyed on all active benchmark
+      # inputs so identical inputs reuse a full-matrix run, and any input change
+      # triggers a full consistent re-run on one runner to avoid cross-VM mixing.
       - name: Restore benchmark results
         id: benchmark-cache
+        if: inputs.force != true
         uses: actions/cache/restore@v6
         with:
           path: packages/data/data/data.json
-          key: benchmark-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'packages/minifiers/composer.lock', 'packages/data/data/data.json') }}
+          key: benchmark-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'packages/minifiers/composer.lock', 'packages/minifiers/minifiers/**', 'packages/minifiers/utils/**', 'packages/artifacts/artifacts/**', 'packages/artifacts/utils/**', 'packages/bench/benchmark/**', 'packages/bench/benchmark-all/**', 'packages/bench/utils/**', 'packages/utils/**', 'packages/data/data/index.ts', 'packages/data/data/harness-hash.ts', 'packages/data/data/data.json') }}
 
       - name: Benchmark
-        run: pnpm bench-all
+        run: ${{ inputs.force == true && 'pnpm bench-all --force' || 'pnpm bench-all --consistent' }}
 
       # Save before committing so the results survive failures in the
       # commit or report steps
       - name: Save benchmark results
-        if: steps.benchmark-cache.outputs.cache-hit != 'true'
+        if: inputs.force != true && steps.benchmark-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: packages/data/data/data.json

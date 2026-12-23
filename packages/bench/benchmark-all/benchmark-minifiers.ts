@@ -1,22 +1,55 @@
-import _task, { type Task } from 'tasuku';
+import type { Task } from 'tasuku';
 import type { ArtifactLoaded } from '@minification-benchmarks/artifacts';
-import { hasResults, saveResults } from '@minification-benchmarks/data';
+import {
+	data,
+	hasResults,
+	saveResults,
+	type RunnerMetadata,
+} from '@minification-benchmarks/data';
 import type { MinifierInstance } from './types.ts';
 import { benchmarkAverage } from './benchmark.ts';
+
+export type BenchmarkRunOptions = {
+	force?: boolean;
+	warmup?: number;
+	timeout?: number;
+	runner?: RunnerMetadata;
+};
+
+const getMinifierKey = ({ minifier, instance }: MinifierInstance) => (
+	minifier.name + (instance === 'default' ? '' : ` (${instance})`)
+);
+
+const previouslyTimedOut = (
+	artifact: ArtifactLoaded,
+	entry: MinifierInstance,
+) => {
+	const existing = data[artifact.name]?.minified[getMinifierKey(entry)];
+	if (!existing) {
+		return false;
+	}
+	return (
+		existing.version === entry.minifier.meta.version
+		&& existing.configHash === entry.minifier.configHash
+		&& 'error' in existing.result
+		&& existing.result.error.message === 'timeout'
+	);
+};
 
 export const benchmarkMinifiers = async (
 	artifact: ArtifactLoaded,
 	minifiers: MinifierInstance[],
 	sampleSize: number,
 	task: Task,
-	force?: boolean,
+	options?: BenchmarkRunOptions,
 ) => task.group(
-	task => minifiers.flatMap(
-		minifier => task(
-			minifier.minifier.name + (minifier.instance === 'default' ? '' : ` (${minifier.instance})`),
+	groupTask => minifiers.flatMap(
+		minifier => groupTask(
+			getMinifierKey(minifier),
 			async ({ setStatus }) => {
 				if (
-					!force && hasResults(artifact, minifier.minifier, minifier.instance)
+					!options?.force
+					&& hasResults(artifact, minifier.minifier, minifier.instance, { runs: sampleSize })
 				) {
 					return;
 				}
@@ -26,10 +59,21 @@ export const benchmarkMinifiers = async (
 					minifier.minifier.minifierPath!,
 					minifier.instance,
 					sampleSize,
-					setStatus,
+					{
+						setStatus,
+						warmup: options?.warmup,
+						skipWarmup: previouslyTimedOut(artifact, minifier),
+						minifierTimeout: options?.timeout,
+					},
 				);
 
-				await saveResults(artifact, minifier.minifier, minifier.instance, result);
+				await saveResults(
+					artifact,
+					minifier.minifier,
+					minifier.instance,
+					result,
+					{ runner: options?.runner },
+				);
 			},
 		),
 	),

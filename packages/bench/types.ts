@@ -2,7 +2,18 @@
 export type BenchmarkData = {
 	minifiedBytes: number;
 	minzippedBytes: number;
+	brotliBytes?: number;
+	zstdBytes?: number;
 	time: number;
+	medianTime?: number;
+	meanTime?: number;
+	iqrTime?: number;
+	minTime?: number;
+	maxTime?: number;
+	samples?: number[];
+	warmupRuns?: number;
+	// Peak resident set size in KiB (process.resourceUsage().maxRSS)
+	maxRSS?: number;
 };
 
 export type BenchmarkResultSuccess<Extended = unknown> = {
@@ -14,6 +25,7 @@ export type BenchmarkError = {
 		message: string;
 		stack?: string;
 		stage?: string;
+		failedSample?: string;
 	};
 };
 

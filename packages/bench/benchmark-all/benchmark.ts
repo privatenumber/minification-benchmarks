@@ -1,47 +1,68 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import spawn, { SubprocessError, type Result } from 'nano-spawn';
 import { parseJsonResult } from '@minification-benchmarks/utils/parse-json-result.ts';
+import {
+	getGzipSize,
+	getBrotliSize,
+	getZstdSize,
+} from '@minification-benchmarks/utils/get-size.ts';
 import type {
+	BenchmarkError,
 	BenchmarkResult,
-	BenchmarkResultSuccess,
 	BenchmarkResultWithRuns,
 } from '../types.ts';
+import {
+	killProcessGroup,
+	registerProcessGroup,
+	unregisterProcessGroup,
+} from '../benchmark/process-group.ts';
+import {
+	DEFAULT_MINIFIER_TIMEOUT,
+	runMinifierWorker,
+	runValidationWorker,
+	type MinifyWorkerResult,
+	type MinifyWorkerSuccess,
+} from '../benchmark/run-benchmark.ts';
+import { checkDeterminism, computeTimeStats } from '../utils/stats.ts';
 
-const benchmarkCliPath = new URL('../benchmark/cli.ts', import.meta.url).pathname;
-const activeProcesses = new Set<number>();
+const isOptionalFiniteNumber = (value: unknown) => (
+	value === undefined
+	|| (typeof value === 'number' && Number.isFinite(value))
+);
 
-const killProcessGroup = (pid: number) => {
-	try {
-		process.kill(-pid, 'SIGKILL');
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
-			throw error;
-		}
+const isValidErrorResult = (value: Record<string, unknown>) => {
+	if ('data' in value || !value.error || typeof value.error !== 'object') {
+		return false;
 	}
+	const error = value.error as Record<string, unknown>;
+	return typeof error.message === 'string'
+		&& (error.stage === undefined || typeof error.stage === 'string');
 };
 
-process.on('exit', () => {
-	for (const pid of activeProcesses) {
-		killProcessGroup(pid);
+const isValidDataResult = (value: Record<string, unknown>) => {
+	if (!value.data || typeof value.data !== 'object') {
+		return false;
 	}
-});
-process.on('SIGINT', () => process.exit(130));
-process.on('SIGTERM', () => process.exit(143));
+	const data = value.data as Record<string, unknown>;
+	const requiredValid = [data.minifiedBytes, data.minzippedBytes, data.time]
+		.every(number => typeof number === 'number' && Number.isFinite(number));
+	if (!requiredValid) {
+		return false;
+	}
+	return [data.brotliBytes, data.zstdBytes, data.maxRSS]
+		.every(isOptionalFiniteNumber);
+};
 
 const isBenchmarkResult = (value: unknown): value is BenchmarkResult => {
 	if (!value || typeof value !== 'object') {
 		return false;
 	}
-	if ('error' in value) {
-		return !('data' in value) && value.error !== null && typeof value.error === 'object'
-			&& 'message' in value.error && typeof value.error.message === 'string'
-			&& (!('stage' in value.error) || typeof value.error.stage === 'string');
-	}
-	if (!('data' in value) || value.data === null || typeof value.data !== 'object') {
-		return false;
-	}
-	const data = value.data as Record<string, unknown>;
-	return [data.minifiedBytes, data.minzippedBytes, data.time]
-		.every(number => typeof number === 'number' && Number.isFinite(number));
+	const record = value as Record<string, unknown>;
+	return 'error' in record
+		? isValidErrorResult(record)
+		: isValidDataResult(record);
 };
 
 export const parseBenchmarkProcessResult = (
@@ -90,10 +111,10 @@ export const runBenchmarkProcess = async (
 		return parseBenchmarkProcessResult(await resultPromise);
 	}
 	const pid = child.pid!;
-	activeProcesses.add(pid);
+	registerProcessGroup(pid);
 	const settledResult = resultPromise.then((result) => {
 		killProcessGroup(pid);
-		activeProcesses.delete(pid);
+		unregisterProcessGroup(pid);
 		return result;
 	});
 	settledResult.catch(() => {});
@@ -102,6 +123,7 @@ export const runBenchmarkProcess = async (
 		timer = setTimeout(() => {
 			try {
 				killProcessGroup(pid);
+				unregisterProcessGroup(pid);
 			} catch (error) {
 				reject(error);
 				return;
@@ -117,42 +139,6 @@ export const runBenchmarkProcess = async (
 	}
 };
 
-const benchmark = async (
-	artifact: string,
-	minifier: string,
-	minifierInstance: string | undefined,
-	timeout = 1000 * 10,
-): Promise<BenchmarkResult> => runBenchmarkProcess(
-	process.execPath,
-	[
-		...process.execArgv,
-		benchmarkCliPath,
-		'--artifact',
-		artifact,
-		'--minifier',
-		minifier,
-		// e.g. "no-compress"
-		...(
-			minifierInstance
-				? [
-					'--instance',
-					minifierInstance,
-				]
-				: []
-		),
-	],
-	timeout,
-);
-
-const getAverage = (
-	numbers: number[],
-) => (
-	numbers.reduce(
-		(sum, next) => sum + next,
-		0,
-	) / numbers.length
-);
-
 const byteFormatter = new Intl.NumberFormat('en', {
 	notation: 'compact',
 	compactDisplay: 'short',
@@ -167,38 +153,257 @@ const formatTime = (ms: number) => {
 	return `${(ms / 1000).toFixed(1)}s`;
 };
 
+const formatSampleFailure = (
+	errorResult: BenchmarkError,
+	sampleLabel: string,
+	priorSuccessCount: number,
+): BenchmarkError => {
+	if (errorResult.error.message === 'timeout') {
+		// Preserve exact message === 'timeout' for downstream timeout detection.
+		return {
+			error: {
+				...errorResult.error,
+				failedSample: sampleLabel,
+			},
+		};
+	}
+
+	const message = priorSuccessCount > 0
+		? `${sampleLabel} failed (after ${priorSuccessCount} succeeded): ${errorResult.error.message}`
+		: errorResult.error.message;
+
+	return {
+		error: {
+			...errorResult.error,
+			message,
+			failedSample: sampleLabel,
+		},
+	};
+};
+
+const formatErrorStatus = (
+	sampleLabel: string,
+	error: BenchmarkError['error'],
+) => `${sampleLabel} - ${error.stage ? `[${error.stage}] ` : ''}${error.message}`;
+
+export type BenchmarkAverageOptions = {
+	setStatus?: (status: string) => void;
+	warmup?: number;
+	skipWarmup?: boolean;
+	minifierTimeout?: number;
+	validationTimeout?: number;
+	startupTimeout?: number;
+	skipPostValidation?: boolean;
+	runWorker?: (context: {
+		outputPath?: string;
+		phase: 'warmup' | 'measured';
+		sampleIndex: number;
+	}) => Promise<MinifyWorkerResult>;
+	runValidate?: (inputPath: string) => Promise<BenchmarkError | undefined>;
+	readOutput?: (outputPath: string) => Promise<string>;
+};
+
+const runWarmupPhase = async (
+	warmupRuns: number,
+	setStatus: (status: string) => void,
+	runWorker: NonNullable<BenchmarkAverageOptions['runWorker']>,
+): Promise<BenchmarkError | undefined> => {
+	for (let index = 0; index < warmupRuns; index += 1) {
+		const sampleLabel = `warmup ${index + 1}/${warmupRuns}`;
+		setStatus(sampleLabel);
+		const warmupResult = await runWorker({
+			phase: 'warmup',
+			sampleIndex: index,
+		});
+		if ('error' in warmupResult) {
+			const formatted = formatSampleFailure(warmupResult, sampleLabel, 0);
+			setStatus(formatErrorStatus(sampleLabel, formatted.error));
+			return formatted;
+		}
+	}
+	return undefined;
+};
+
+type MeasuredSampleRunOptions = {
+	sampleSize: number;
+	outputPath: string;
+	skipPostValidation: boolean;
+	setStatus: (status: string) => void;
+	runWorker: NonNullable<BenchmarkAverageOptions['runWorker']>;
+	runValidate: NonNullable<BenchmarkAverageOptions['runValidate']>;
+	readOutput: NonNullable<BenchmarkAverageOptions['readOutput']>;
+};
+
+const runMeasuredSamples = async (
+	options: MeasuredSampleRunOptions,
+): Promise<{
+	samples: MinifyWorkerSuccess[];
+	minzippedBytes: number;
+	brotliBytes: number;
+	zstdBytes: number;
+} | BenchmarkError> => {
+	const samples: MinifyWorkerSuccess[] = [];
+	let minzippedBytes = 0;
+	let brotliBytes = 0;
+	let zstdBytes = 0;
+
+	for (let index = 0; index < options.sampleSize; index += 1) {
+		const sampleLabel = `sample ${index + 1}/${options.sampleSize}`;
+		options.setStatus(`${index + 1}/${options.sampleSize}`);
+
+		const workerResult = await options.runWorker({
+			outputPath: index === 0 ? options.outputPath : undefined,
+			phase: 'measured',
+			sampleIndex: index,
+		});
+
+		if ('error' in workerResult) {
+			const formatted = formatSampleFailure(workerResult, sampleLabel, index);
+			options.setStatus(formatErrorStatus(sampleLabel, formatted.error));
+			return formatted;
+		}
+
+		if (index === 0) {
+			if (!options.skipPostValidation) {
+				const validationError = await options.runValidate(options.outputPath);
+				if (validationError) {
+					const formatted = formatSampleFailure(validationError, sampleLabel, 0);
+					options.setStatus(formatErrorStatus(sampleLabel, formatted.error));
+					return formatted;
+				}
+			}
+
+			const minifiedCode = await options.readOutput(options.outputPath);
+			minzippedBytes = getGzipSize(minifiedCode);
+			brotliBytes = getBrotliSize(minifiedCode);
+			zstdBytes = getZstdSize(minifiedCode);
+		}
+
+		samples.push(workerResult);
+
+		const determinismError = checkDeterminism(samples, options.sampleSize);
+		if (determinismError) {
+			options.setStatus(formatErrorStatus(sampleLabel, determinismError.error));
+			return determinismError;
+		}
+
+		const runningMedian = computeTimeStats(samples.map(sample => sample.time)).median;
+		options.setStatus(
+			`${byteFormatter.format(workerResult.minifiedBytes)} → ${byteFormatter.format(minzippedBytes)} gzip, ${formatTime(runningMedian)}`,
+		);
+	}
+
+	return {
+		samples,
+		minzippedBytes,
+		brotliBytes,
+		zstdBytes,
+	};
+};
+
+const buildBenchmarkSuccess = (
+	measured: {
+		samples: MinifyWorkerSuccess[];
+		minzippedBytes: number;
+		brotliBytes: number;
+		zstdBytes: number;
+	},
+	sampleSize: number,
+	warmupRuns: number,
+): BenchmarkResultWithRuns => {
+	const times = measured.samples.map(sample => sample.time);
+	const stats = computeTimeStats(times);
+	const maxRSS = Math.max(...measured.samples.map(sample => sample.maxRSS));
+
+	return {
+		data: {
+			minifiedBytes: measured.samples[0].minifiedBytes,
+			minzippedBytes: measured.minzippedBytes,
+			brotliBytes: measured.brotliBytes,
+			zstdBytes: measured.zstdBytes,
+			time: stats.median,
+			medianTime: stats.median,
+			meanTime: stats.mean,
+			iqrTime: stats.iqr,
+			minTime: stats.min,
+			maxTime: stats.max,
+			samples: times,
+			warmupRuns,
+			maxRSS,
+			runs: sampleSize,
+		},
+	};
+};
+
+const resolveBenchmarkRunners = (
+	artifact: string,
+	minifier: string,
+	minifierInstance: string | undefined,
+	options: BenchmarkAverageOptions,
+) => {
+	const minifierTimeout = options.minifierTimeout ?? DEFAULT_MINIFIER_TIMEOUT;
+	return {
+		setStatus: options.setStatus ?? (() => {}),
+		warmupRuns: options.skipWarmup ? 0 : (options.warmup ?? 1),
+		runWorker: options.runWorker ?? (({ outputPath }) => runMinifierWorker({
+			artifact,
+			minifier,
+			instance: minifierInstance,
+			outputPath,
+			minifierTimeout,
+			startupTimeout: options.startupTimeout,
+		})),
+		runValidate: options.runValidate ?? (inputPath => runValidationWorker({
+			artifact,
+			inputPath,
+			validationTimeout: options.validationTimeout,
+		})),
+		readOutput: options.readOutput ?? (outputPath => fs.readFile(outputPath, 'utf8')),
+	};
+};
+
 export const benchmarkAverage = async (
 	artifact: string,
 	minifier: string,
 	minifierInstance: string | undefined,
 	sampleSize: number,
-	setStatus: (status: string) => void,
+	options: BenchmarkAverageOptions = {},
 ): Promise<BenchmarkResultWithRuns> => {
-	const results: BenchmarkResultSuccess[] = [];
-	for (let i = 0; i < sampleSize; i += 1) {
-		setStatus(`${i + 1}/${sampleSize}`);
-		const result = await benchmark(
-			artifact,
-			minifier,
-			minifierInstance,
-		);
+	const {
+		setStatus,
+		warmupRuns,
+		runWorker,
+		runValidate,
+		readOutput,
+	} = resolveBenchmarkRunners(artifact, minifier, minifierInstance, options);
 
-		if ('error' in result) {
-			setStatus(`${i + 1}/${sampleSize} — ${result.error.message}`);
-			return result;
-		}
-
-		results.push(result);
-
-		const avgTime = getAverage(results.map(r => r.data.time));
-		setStatus(`${byteFormatter.format(result.data.minifiedBytes)} → ${byteFormatter.format(result.data.minzippedBytes)} gzip, ${formatTime(avgTime)}`);
+	const warmupError = await runWarmupPhase(warmupRuns, setStatus, runWorker);
+	if (warmupError) {
+		return warmupError;
 	}
 
-	return {
-		data: {
-			...results[0].data,
-			time: getAverage(results.map(({ data: result }) => result.time)),
-			runs: sampleSize,
-		},
-	};
+	const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'minification-bench-'));
+	const outputPath = path.join(temporaryDirectory, 'minified.js');
+
+	try {
+		const measured = await runMeasuredSamples({
+			sampleSize,
+			outputPath,
+			skipPostValidation: Boolean(options.skipPostValidation),
+			setStatus,
+			runWorker,
+			runValidate,
+			readOutput,
+		});
+		if ('error' in measured) {
+			return measured;
+		}
+
+		return buildBenchmarkSuccess(measured, sampleSize, warmupRuns);
+	} finally {
+		await fs.rm(temporaryDirectory, {
+			recursive: true,
+			force: true,
+		});
+	}
 };

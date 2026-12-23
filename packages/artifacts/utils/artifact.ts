@@ -4,7 +4,12 @@ import assert from 'node:assert';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readPackageUp, type NormalizedPackageJson } from 'read-pkg-up';
-import { getSize, getGzipSize } from '@minification-benchmarks/utils/get-size.ts';
+import {
+	getSize,
+	getGzipSize,
+	getBrotliSize,
+	getZstdSize,
+} from '@minification-benchmarks/utils/get-size.ts';
 import { unpreserveComments } from './unpreserve-comments.ts';
 import type { Test } from './define-test.ts';
 import { withDomContainer } from './dom.ts';
@@ -48,12 +53,12 @@ export class Artifact {
 
 	size?: number;
 
-	gzipSize?: number;
-
 	packageJson?: NormalizedPackageJson;
 
 	// Set by loadArtifact
 	name?: string;
+
+	testFileHash?: string;
 
 	loadTest?: () => Promise<Test>;
 
@@ -61,12 +66,57 @@ export class Artifact {
 
 	#sidecarFilePath?: string;
 
+	#gzipSize?: number;
+
+	#brotliSize?: number;
+
+	#zstdSize?: number;
+
+	#contentHash?: string;
+
 	constructor(
 		meta: ArtifactMeta,
 	) {
 		this.meta = meta;
 		this.filePath = meta.filePath;
 		this.fullFilePath = path.join(nodeModulesPath, meta.package, this.filePath);
+	}
+
+	// Compressed sizes and content hash are computed lazily so benchmark child
+	// processes do not spend CPU compressing the unminified original artifact.
+	get gzipSize(): number {
+		if (this.#gzipSize === undefined) {
+			assert.ok(this.code !== undefined, 'Artifact code is not loaded');
+			this.#gzipSize = getGzipSize(this.code);
+		}
+		return this.#gzipSize;
+	}
+
+	get brotliSize(): number {
+		if (this.#brotliSize === undefined) {
+			assert.ok(this.code !== undefined, 'Artifact code is not loaded');
+			this.#brotliSize = getBrotliSize(this.code);
+		}
+		return this.#brotliSize;
+	}
+
+	get zstdSize(): number {
+		if (this.#zstdSize === undefined) {
+			assert.ok(this.code !== undefined, 'Artifact code is not loaded');
+			this.#zstdSize = getZstdSize(this.code);
+		}
+		return this.#zstdSize;
+	}
+
+	get contentHash(): string {
+		if (this.#contentHash === undefined) {
+			assert.ok(this.code !== undefined, 'Artifact code is not loaded');
+			this.#contentHash = crypto.createHash('sha256')
+				.update(this.code, 'utf8')
+				.digest('hex')
+				.slice(0, 10);
+		}
+		return this.#contentHash;
 	}
 
 	async load() {
@@ -129,7 +179,10 @@ export class Artifact {
 
 		this.code = code;
 		this.size = getSize(code);
-		this.gzipSize = getGzipSize(code);
+		this.#gzipSize = undefined;
+		this.#brotliSize = undefined;
+		this.#zstdSize = undefined;
+		this.#contentHash = undefined;
 	}
 
 	async loadMeta() {
@@ -175,6 +228,14 @@ export type ArtifactLoaded = {
 	size: number;
 
 	gzipSize: number;
+
+	brotliSize: number;
+
+	zstdSize: number;
+
+	contentHash: string;
+
+	testFileHash: string;
 
 	packageJson: NormalizedPackageJson;
 } & Artifact;
