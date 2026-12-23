@@ -45,7 +45,7 @@ Both commands also accept `--help`.
 pnpm update-readme
 ```
 
-This regenerates `README.md` from the saved results and minifier metadata; it does not run benchmarks. To include AI analysis, set `OPENCODE_GO_API_KEY` in `.env` (see `.env.example`). Without the key, the existing AI analysis and system prompt are left unchanged and may describe older results. Do not commit them alongside new results unless you regenerate them.
+This regenerates `README.md` from the saved results and minifier metadata; it does not run benchmarks. Set `OPENCODE_GO_API_KEY` in `.env` (see `.env.example`) to generate the round commentary and recap together. An unchanged report reuses both. With changed inputs and no key, the local preview omits round commentary but keeps the old recap and prompt. Do not commit that preview. Run `node ./packages/data/tests/index.ts` to test the generator without model access.
 
 ## Add a minifier
 

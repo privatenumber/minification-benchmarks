@@ -1,22 +1,28 @@
 # AI analysis
 
-The README ends with commentary written by a language model. This note records how that commentary is produced, how the benchmark selects its champion, and why that selection is made in code.
+The README pairs each benchmark table with a short play-by-play paragraph and ends with a recap. The language model writes both in one request. The benchmark code selects the champion.
 
 ## How it is generated
 
 `pnpm update-readme` runs [`packages/data/update-readme/index.ts`](../../packages/data/update-readme/index.ts), which calls `getAiAnalysis()` in [`ai-analysis/index.ts`](../../packages/data/update-readme/ai-analysis/index.ts).
 
-- **Model:** `glm-5.3` through the OpenCode Go endpoint `https://opencode.ai/zen/go/v1`, called with the AI SDK's `generateText()` and temperature 0. No seed is set.
-- **System prompt:** [`ai-analysis/system-prompt.txt`](../../packages/data/update-readme/ai-analysis/system-prompt.txt), prefixed with today's date.
+- **Model:** `glm-5.3` through the OpenCode Go endpoint `https://opencode.ai/zen/go/v1`. The [AI SDK](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data) requests a structured response at temperature 0 with low reasoning effort, a 4,096-token output limit, a three-minute timeout and no automatic retries.
+- **System prompt:** [`ai-analysis/system-prompt.txt`](../../packages/data/update-readme/ai-analysis/system-prompt.txt). The wall clock is not an input.
 - **User message:** built by `getMessage()` in [`ai-analysis/get-message.ts`](../../packages/data/update-readme/ai-analysis/get-message.ts) from the benchmark data. It has four sections:
   - the minifier versions;
   - the benchmark's champion and runner-up by round wins;
-  - per-artifact "rounds" listing the best gzip, fastest, most balanced and an honorable mention;
+  - rounds in table order, with running wins, streaks, margins between the first two finishers, metric leaders, an honorable mention and failures;
   - minifiers eliminated by a non-timeout failure.
-- **Missing key:** in CI, `getAiAnalysis()` throws without `OPENCODE_GO_API_KEY`. Elsewhere it logs "Skipping AI analysis" and returns nothing. `comment-mark` leaves the `aiAnalysis` and `aiSystemPrompt` regions unchanged, so the rest of the README can update while the commentary still describes older data.
+- **Missing key:** CI requires `OPENCODE_GO_API_KEY`. Locally, an unchanged report keeps its commentary. If the inputs change without a key, the generator writes the tables without play-by-play and leaves the previous recap and prompt alone. Don't publish that preview.
 - **Published input:** the README embeds the full system prompt and message in the `aiSystemPrompt` region, so every published analysis can be traced to its exact input.
 
-The system prompt directs the model to announce the champion provided in the data and use the measurements to explain it.
+### Why one request
+
+All results are available before writing. Sending the ordered rounds together lets the writer refer back to an earlier result without resending every previous paragraph. A change near the start can invalidate a later reference, so the README stores a single fingerprint for the model settings, prompt, tables and rendered commentary. Matching reports skip inference. This is independent of provider-side prompt caching.
+
+[`rounds.ts`](../../packages/data/update-readme/ai-analysis/rounds.ts) counts successful first-place ties for each tool as the reader encounters them. These provisional counts don't anticipate later eliminations. The model can reference `{score}`, `{rawGap}`, `{gzipGap}` and `{timeGap}`. Code substitutes this round's values before rendering, so gaps come from the measurements rather than rounded table cells. The model can still misattribute a gap or state a number in words.
+
+The [offline tests](../../packages/data/tests/specs/commentary.ts) exercise the SDK with a local response. Missing or extra package keys, invalid placeholders and incomplete responses fail before the README write. The audit runs the same validation for live `current` requests and saves the paragraphs in table order followed by the Markdown recap, so saved prose stays readable by `--reanalyze`.
 
 ## Request headers
 

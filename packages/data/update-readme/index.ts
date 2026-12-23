@@ -119,7 +119,7 @@ const generateBenchmarkTable = (
 	},
 );
 
-const generateBenchmarks = (
+const generateTables = (
 	analyzedData: AnalyzedData,
 ) => analyzedData
 	.map(
@@ -140,21 +140,16 @@ const generateBenchmarks = (
 				md.el('div', { align: 'center' }, `\n\n${generateBenchmarkTable(name, artifact)}\n`),
 			].join('\n\n');
 		},
-	)
-	.join('\n\n----\n\n');
+	);
 
 const minifiers = await getMinifiers();
 const publishDates = await getPublishDates(minifiers);
 
-const analyzedData = getAnalyzedData();
-const ai = await getAiAnalysis(
-	minifiers,
-	publishDates,
-	analyzedData,
-);
-
 const readmePath = './README.md';
 const readme = await fs.readFile(readmePath, 'utf8');
+const analyzedData = getAnalyzedData();
+const tables = generateTables(analyzedData);
+const ai = await getAiAnalysis(minifiers, publishDates, analyzedData, tables, readme);
 
 const minifiersList = md.table([
 	['Minifier', 'Version', 'Release date ↓'],
@@ -214,10 +209,10 @@ const fingerprint = createHash('sha256').update(dataBytes).digest('hex').slice(0
 
 const newReadme = commentMark(readme, {
 	lastUpdated: getLastUpdated(readme, fingerprint),
-	benchmarks: generateBenchmarks(analyzedData),
+	benchmarks: ai.benchmarks,
 	minifiers: minifiersList,
-	aiSystemPrompt: ai && escapeHtml(ai.systemPrompt),
-	aiAnalysis: ai?.analysis,
+	aiSystemPrompt: ai.systemPrompt && escapeHtml(ai.systemPrompt),
+	aiAnalysis: ai.analysis,
 });
 
 await fs.writeFile(readmePath, newReadme);

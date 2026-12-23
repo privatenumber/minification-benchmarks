@@ -397,7 +397,7 @@ How long minification took (average of 5 runs). Each time is annotated with a mu
 ## ⚔️ Minifier showdown
 
 > [!NOTE]
-> 🤖 This analysis is AI generated. See below for the system prompt.
+> 🤖 The round commentary and this analysis are AI generated. See below for the system prompt.
 
 <!-- aiAnalysis:start -->
 **Champion: @swc/core**, with 7 of 12 round wins by the ranking above.

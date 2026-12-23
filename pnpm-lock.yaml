@@ -196,6 +196,9 @@ importers:
       quickchart-js:
         specifier: ^3.1.3
         version: 3.1.3(encoding@0.1.13)
+      zod:
+        specifier: ^4.1.13
+        version: 4.1.13
     devDependencies:
       '@types/byte-size':
         specifier: ^8.1.0
@@ -203,6 +206,9 @@ importers:
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12
+      manten:
+        specifier: ^2.0.2
+        version: 2.0.2
 
   packages/minifiers:
     dependencies:
