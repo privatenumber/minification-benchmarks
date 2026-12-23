@@ -27,7 +27,7 @@ export const getAnalysisPrompt = async (
 ) => {
 	const todaysDate = `Today's date is ${new Date().toISOString().split('T')[0]}`;
 	const systemPromptPath = new URL('system-prompt.txt', import.meta.url);
-	const systemPrompt = await fs.readFile(systemPromptPath.pathname, 'utf8');
+	const systemPrompt = await fs.readFile(systemPromptPath, 'utf8');
 	const message = getMessage(minifiers, publishDates, data);
 	return {
 		instructions: `${todaysDate}\n\n${systemPrompt}`,

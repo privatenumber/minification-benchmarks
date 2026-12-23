@@ -21,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@types/byte-size": "^8.1.0",
-		"@types/lodash-es": "^4.17.12"
+		"@types/lodash-es": "^4.17.12",
+		"manten": "^2.0.2"
 	}
 }

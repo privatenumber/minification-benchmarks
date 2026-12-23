@@ -212,6 +212,9 @@ importers:
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12
+      manten:
+        specifier: ^2.0.2
+        version: 2.0.2
 
   packages/minifiers:
     dependencies:

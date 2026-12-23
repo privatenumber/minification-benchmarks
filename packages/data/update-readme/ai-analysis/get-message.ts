@@ -2,35 +2,165 @@ import { outdent } from 'outdent';
 import type { MinifierLoaded } from '@minification-benchmarks/minifiers';
 import { format } from 'date-fns';
 import { byteSize } from '../../utils/byte-size.ts';
-import { formatMs } from '../formatting.ts';
-import { getChampion, isEliminated, type AnalyzedData } from '../analyzed-data.ts';
+import {
+	formatMs,
+	formatOverhead,
+	formatSpeedRatio,
+} from '../formatting.ts';
+import {
+	SPEED_WEIGHT,
+	getChampion,
+	getCorpusTotals,
+	isHardError,
+	isSuccessful,
+	isTimeout,
+	type AnalyzedArtifact,
+	type AnalyzedData,
+	type MinifierWithScore,
+} from '../analyzed-data.ts';
 
-type Eliminated = Record<string, {
-	reason: string;
-	error: string;
-}>;
+type FailureDetail = {
+	artifactName: string;
+	stage?: string;
+	message: string;
+};
 
-const getEliminated = (
-	data: AnalyzedData,
-) => {
-	const eliminated: Eliminated = {};
+type ReliabilitySummary = {
+	completedRounds: number;
+	timeouts: string[];
+	errors: FailureDetail[];
+};
+
+const collectReliability = (data: AnalyzedData) => {
+	const byMinifier = new Map<string, ReliabilitySummary>();
 
 	for (const [artifactName, artifact] of data) {
 		for (const [minifierName, minified] of Object.entries(artifact.minified)) {
-			if (
-				isEliminated(minified.result)
-				&& 'error' in minified.result
-				&& !eliminated[minifierName]
-			) {
-				eliminated[minifierName] = {
-					reason: `Failed "${artifactName}"${minified.result.error.stage ? ` in ${minified.result.error.stage} stage` : ''}`,
-					error: minified.result.error.message,
+			let record = byMinifier.get(minifierName);
+			if (!record) {
+				record = {
+					completedRounds: 0,
+					timeouts: [],
+					errors: [],
 				};
+				byMinifier.set(minifierName, record);
+			}
+
+			if ('data' in minified.result) {
+				record.completedRounds += 1;
+			} else if (isTimeout(minified.result)) {
+				record.timeouts.push(artifactName);
+			} else if (isHardError(minified.result)) {
+				record.errors.push({
+					artifactName,
+					stage: minified.result.error.stage,
+					message: minified.result.error.message,
+				});
 			}
 		}
 	}
 
-	return eliminated;
+	return byMinifier;
+};
+
+const formatRoundRow = (entry: MinifierWithScore) => {
+	if (isSuccessful(entry)) {
+		const { minifiedBytes, minzippedBytes, time } = entry.minifier.result.data;
+		return `| ${entry.rank} | ${entry.minifierName} | ${byteSize(minifiedBytes)} | ${byteSize(minzippedBytes)} | ${formatOverhead(entry.pctAboveSmallest)} | ${formatMs(time)} | ${formatSpeedRatio(entry.speedRatio)} | ${entry.score.toFixed(2)} | ${entry.pareto ? 'yes' : 'no'} | ok |`;
+	}
+
+	const { result } = entry.minifier;
+	if (!('error' in result)) {
+		return '';
+	}
+	const status = isTimeout(result)
+		? 'timeout (>10s)'
+		: `error${result.error.stage ? ` (${result.error.stage})` : ''}`;
+	return `| ${entry.rank} | ${entry.minifierName} | - | - | - | - | - | - | no | ${status} |`;
+};
+
+const formatRoundSection = (
+	artifactName: string,
+	artifact: AnalyzedArtifact,
+	round: number,
+) => {
+	const header = '| Rank | Minifier | Raw minified | Minzipped | Overhead vs smallest | Time | Speed ratio | Score | Pareto | Status |';
+	const separator = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+	const rows = artifact.minifiedWithScores.map(formatRoundRow).join('\n');
+
+	return outdent`
+	## Round ${round}: npm package "${artifactName}" (${byteSize(artifact.size)} raw, ${byteSize(artifact.gzipSize)} gzipped)
+	Pareto frontier: ${artifact.paretoMinifiers.join(', ') || 'none'}
+
+	${header}
+	${separator}
+	${rows}
+	`;
+};
+
+const formatCorpusSection = (data: AnalyzedData) => {
+	const summary = getCorpusTotals(data);
+	const paretoNames = summary.totals
+		.filter(item => item.pareto)
+		.map(item => item.minifierName);
+
+	const header = '| Rank | Minifier | Raw minified total | Minzipped total | Overhead vs smallest | Total time | Speed ratio | Pareto | Round wins | Avg rank |';
+	const separator = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+	const rows = summary.totals.map((item, index) => (
+		`| ${index + 1} | ${item.minifierName} | ${byteSize(item.totalMinifiedBytes)} | ${byteSize(item.totalMinzippedBytes)} | ${formatOverhead(item.pctSizeOverhead)} | ${formatMs(item.totalTime)} | ${formatSpeedRatio(item.speedRatio)} | ${item.pareto ? 'yes' : 'no'} | ${item.roundWins}/${summary.artifactCount} | ${item.averageRank.toFixed(2)} |`
+	)).join('\n');
+
+	return outdent`
+	Original corpus total: ${byteSize(summary.totalOriginalBytes)} raw, ${byteSize(summary.totalOriginalGzipBytes)} gzipped.
+	Corpus Pareto frontier: ${paretoNames.join(', ') || 'none'}.
+
+	${summary.totals.length > 0 ? `${header}\n${separator}\n${rows}` : 'No minifier completed every artifact.'}
+	`;
+};
+
+const formatReliabilityLine = (
+	name: string,
+	eligible: boolean,
+	totalRounds: number,
+	record: ReliabilitySummary,
+) => {
+	const timeoutNote = record.timeouts.length > 0
+		? `${record.timeouts.length} timeout${record.timeouts.length === 1 ? '' : 's'} (${record.timeouts.join(', ')})`
+		: '0 timeouts';
+	const errorNote = record.errors.length > 0
+		? `${record.errors.length} error${record.errors.length === 1 ? '' : 's'} (${record.errors.map(error => `${error.artifactName}${error.stage ? ` [${error.stage}]` : ''}`).join(', ')})`
+		: '0 errors';
+	const status = eligible ? 'eligible' : 'disqualified from overall champion';
+	return `- ${name}: ${record.completedRounds}/${totalRounds} completed, ${timeoutNote}, ${errorNote} (${status})`;
+};
+
+const formatEliminatedSection = (
+	data: AnalyzedData,
+	reliability: Map<string, ReliabilitySummary>,
+) => {
+	const totalRounds = data.length;
+	const eliminatedEntries = [...reliability.entries()]
+		.filter(([, record]) => record.errors.length > 0)
+		.toSorted(([a], [b]) => (a < b ? -1 : (a > b ? 1 : 0)));
+
+	if (eliminatedEntries.length === 0) {
+		return 'None.';
+	}
+
+	return eliminatedEntries.map(([minifierName, record]) => {
+		const timeoutSummary = record.timeouts.length > 0
+			? `; ${record.timeouts.length} timeout${record.timeouts.length === 1 ? '' : 's'} (${record.timeouts.join(', ')})`
+			: '';
+		const errorLines = record.errors.map(error => (
+			`- Failed "${error.artifactName}"${error.stage ? ` in ${error.stage} stage` : ''}: ${JSON.stringify(error.message)}`
+		)).join('\n');
+
+		return outdent`
+		## ${minifierName}
+		Completed ${record.completedRounds}/${totalRounds} rounds${timeoutSummary}; ${record.errors.length} error${record.errors.length === 1 ? '' : 's'}:
+		${errorLines}
+		`;
+	}).join('\n\n');
 };
 
 export const getMessage = (
@@ -38,9 +168,21 @@ export const getMessage = (
 	publishDates: Map<string, Date>,
 	data: AnalyzedData,
 ) => {
-	const eliminated = getEliminated(data);
-	const { champion, standings } = getChampion(data);
+	const { champion, standings, allStandings } = getChampion(data);
 	const runnerUp = standings[1];
+	const reliability = collectReliability(data);
+	const rounds = data.toSorted(
+		([, artifactA], [, artifactB]) => artifactA.gzipSize - artifactB.gzipSize,
+	);
+
+	const reliabilityLines = allStandings.map((standing) => {
+		const record = reliability.get(standing.name) ?? {
+			completedRounds: standing.completedRounds,
+			timeouts: [],
+			errors: [],
+		};
+		return formatReliabilityLine(standing.name, standing.eligible, data.length, record);
+	}).join('\n');
 
 	return outdent`
 	# Minifiers
@@ -53,85 +195,27 @@ export const getMessage = (
 			.join('\n')
 	}
 
+	# Scoring method
+	Each round ranks successful minifiers by a scale-free balanced score (lower is better):
+	score = pctSizeOverhead + ${SPEED_WEIGHT} * log2(time / fastestTime)
+	where pctSizeOverhead is the percentage above the round's smallest minzipped size, and ${SPEED_WEIGHT} * log2(10) ≈ 1.0 (10x speed ≈ 1% minzipped size).
+	A minifier is Pareto-optimal when no other tool is both smaller-or-equal in minzipped size and faster-or-equal in time (with at least one strictly better).
+	Only minifiers that complete every artifact without errors or timeouts are eligible for the overall champion and corpus totals.
+
 	# Champion
-	${champion ? `The benchmark's champion is ${champion.name}, with ${champion.wins} round wins out of ${data.length}.` : 'The benchmark has no champion.'}
-	${runnerUp ? `Runner-up: ${runnerUp.name}, with ${runnerUp.wins} round wins.` : ''}
+	${champion ? `The benchmark's champion is ${champion.name}, with ${champion.wins} round wins out of ${data.length} (average rank ${champion.averageRank.toFixed(2)}).` : 'The benchmark has no champion.'}
+	${runnerUp ? `Runner-up: ${runnerUp.name}, with ${runnerUp.wins} round wins (average rank ${runnerUp.averageRank.toFixed(2)}).` : ''}
+
+	# Corpus totals (all ${data.length} artifacts completed)
+	${formatCorpusSection(data)}
+
+	# Completion & reliability
+	${reliabilityLines}
 
 	# Race results
-	${
-		data.slice()
-			.sort(([, artifactA], [, artifactB]) => artifactA.gzipSize - artifactB.gzipSize)
-			.map(([artifactName, artifact], artifactIndex) => {
-				const round = artifactIndex + 1;
-
-				const rankings: {
-					label: string;
-					minifier: string;
-					minzippedBytes: number;
-					time: number;
-				}[] = [];
-				const bestScore = artifact.minifiedWithScores[0]?.score;
-				const mostBalanced = artifact.minifiedWithScores
-					.filter(({ minifier, score }) => 'data' in minifier.result && score === bestScore)
-					.map(({ minifierName, minifier }) => [minifierName, minifier] as const);
-				const candidates = [
-					['Best gzip compression', artifact.bestMinzipped],
-					['Fastest', artifact.bestSpeed],
-					['Most balanced', mostBalanced],
-				] as const;
-				for (const [label, winners] of candidates) {
-					for (const [minifierName, minifier] of winners) {
-						if ('data' in minifier.result) {
-							rankings.push({
-								label,
-								minifier: minifierName,
-								minzippedBytes: minifier.result.data.minzippedBytes,
-								time: minifier.result.data.time,
-							});
-						}
-					}
-				}
-
-				const mentionedMinifiers = new Set(rankings.map(r => r.minifier));
-				const filteredMinified = artifact.minifiedWithScores.find(
-					({ minifierName, minifier }) => !mentionedMinifiers.has(minifierName) && 'data' in minifier.result,
-				);
-
-				if (filteredMinified && 'data' in filteredMinified.minifier.result) {
-					rankings.push({
-						label: 'Honorable mention',
-						minifier: filteredMinified.minifierName,
-						minzippedBytes: filteredMinified.minifier.result.data.minzippedBytes,
-						time: filteredMinified.minifier.result.data.time,
-					});
-				}
-
-				return outdent`
-				## Round ${round}: npm package "${artifactName}" (${byteSize(artifact.gzipSize).toString()} gzipped)
-				${
-					rankings.map(({
-						label, minifier, minzippedBytes, time,
-					}) => {
-						const percentShaved = (
-							(artifact.gzipSize - minzippedBytes) / artifact.gzipSize
-						).toLocaleString(undefined, { style: 'percent' });
-						return outdent`
-						- ${label}: ${minifier}: ${byteSize(minzippedBytes).toString()} (${percentShaved} shaved) in ${formatMs(time)}
-						`;
-					}).join('\n')
-				}
-				`;
-			})
-			.join('\n\n')
-	}
+	${rounds.map(([artifactName, artifact], index) => formatRoundSection(artifactName, artifact, index + 1)).join('\n\n')}
 
 	# Eliminated
-	${
-		Object.entries(eliminated).map(([minifierName, { reason, error }]) => outdent`
-		## ${minifierName}
-		${reason}:
-		${JSON.stringify(error)}
-		`).join('\n\n')
-	}
+	${formatEliminatedSection(data, reliability)}
 	`;
 };

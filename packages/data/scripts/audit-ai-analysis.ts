@@ -289,7 +289,14 @@ const headings = ['Best minifier', 'Honorable mentions', 'Eliminated', 'Closing 
 const analyze = (text: string, prompt: string, instructions: string, variant: string) => {
 	const namedChampion = findChampionInAnalysis(text, names);
 	const inputNumbers = numbers(`${instructions}\n${prompt}`);
-	const expectedEliminations = mentions(section(prompt, 'Eliminated'));
+	const eliminatedSection = section(prompt, 'Eliminated');
+	const eliminatedHeadings = eliminatedSection
+		.split('\n')
+		.flatMap(line => (line.startsWith('## ') ? [line.slice(3).trim()] : []))
+		.filter(name => names.includes(name));
+	const expectedEliminations = eliminatedHeadings.length > 0
+		? eliminatedHeadings
+		: mentions(eliminatedSection);
 	const actualEliminations = mentions(section(text, 'Eliminated'));
 	const unknownNames = [...new Set(text.match(/(?<![\w@/.-])(?:@[\w.-]+\/[\w.-]+|[\w.-]+-minify|minify-[\w.-]+)(?![\w/.-])/gi)?.map(name => name.replace(/\.+$/, '')))]
 		.filter(name => !names.some(known => known.toLowerCase() === name.toLowerCase()));

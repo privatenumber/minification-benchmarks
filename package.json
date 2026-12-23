@@ -13,7 +13,7 @@
 		"bench": "node packages/bench/benchmark/cli.ts",
 		"bench-all": "node packages/bench/benchmark-all/cli.ts",
 		"bench-compare": "node packages/bench/compare/cli.ts",
-		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts && node packages/artifacts/tests/index.ts",
+		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts && node packages/artifacts/tests/index.ts && node packages/data/tests/index.ts",
 		"update-readme": "node --env-file-if-exists=.env packages/data/update-readme/index.ts",
 		"audit-ai": "node --env-file-if-exists=.env packages/data/scripts/audit-ai-analysis.ts",
 		"lint": "lintroll --cache . --ignore-pattern ./packages/data/data/data.json",

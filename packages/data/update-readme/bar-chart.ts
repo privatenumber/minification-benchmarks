@@ -1,128 +1,175 @@
 import QuickChart from 'quickchart-js';
 import type { Context } from 'chartjs-plugin-datalabels';
 import type { Artifact } from '../types.ts';
-import { type MinifierWithScore, isSuccessful } from './analyzed-data.ts';
+import { byteSize } from '../utils/byte-size.ts';
+import {
+	formatMs,
+	formatOverhead,
+	formatSpeedRatio,
+	getErrorSummary,
+	roundTo,
+} from './formatting.ts';
+import {
+	type MinifierWithScore,
+	isSuccessful,
+	isTimeout,
+} from './analyzed-data.ts';
 
-/* eslint-disable no-bitwise */
-const hash32 = (string_: string) => {
-	let h = 2_166_136_261 >>> 0;
-	for (let i = 0; i < string_.length;) {
-		const cp = string_.codePointAt(i)!;
-		h ^= cp;
-		h = Math.imul(h, 16_777_619);
-		i += cp > 0xFF_FF ? 2 : 1;
-	}
-	return h >>> 0;
+type ThemePalette = {
+	text: string;
+	muted: string;
+	grid: string;
+	sizeBar: string;
+	speedBar: string;
+	errorText: string;
 };
 
-const getColorFromName = (name: string, opacity = 1) => {
-	const GOLDEN_ANGLE = 137.507_764_050_037_85;
-	const hv = hash32(name);
-
-	const h = (hv * GOLDEN_ANGLE) % 360;
-
-	const sJitter = ((hv >>> 8) & 0xFF) / 255;
-	const s = 75 + (sJitter - 0.5) * 15; // ~55–70%
-
-	const lJitter = ((hv >>> 16) & 0xFF) / 255;
-	const l = 50 + (lJitter - 0.5) * 15; // ~60–75%
-
-	return `hsla(${h.toFixed(0)}, ${s.toFixed(0)}%, ${l.toFixed(0)}%, ${opacity})`;
-};
-/* eslint-enable no-bitwise */
-
-const byteFormatter = (n: number | string) => `${Intl.NumberFormat('en', {
-	notation: 'compact',
-	compactDisplay: 'short',
-}).format(Number(n))}B`;
-
-const percentFormatter = (
-	value: number,
-	context: Context,
-) => {
-	const base = Number(context.dataset.data[0] ?? 0);
-	if (!base || value === base) { return ''; }
-	return `${Math.round((value / base) * 100)}%`;
+type ScoreBarDataset = {
+	label: string;
+	data: number[];
+	backgroundColor: string;
+	datalabels?: { display: boolean };
+	rowLabels?: string[];
+	okColor?: string;
+	errorColor?: string;
 };
 
-const lightMode = {
+type QuickChartConfig = Exclude<Parameters<QuickChart['setConfig']>[0], string>;
+
+const lightMode: ThemePalette = {
 	text: '#333',
-	grid: '#33333340',
-} as const;
+	muted: '#666',
+	grid: '#33333326',
+	sizeBar: '#3b82f6',
+	speedBar: '#f59e0b',
+	errorText: '#dc2626',
+};
 
-const darkMode = {
+const darkMode: ThemePalette = {
 	text: '#f0f6fc',
+	muted: '#8b949e',
 	grid: '#f0f6fc1a',
-} as const;
+	sizeBar: '#60a5fa',
+	speedBar: '#fbbf24',
+	errorText: '#f87171',
+};
 
-export const getBarChartUrl = (
+const formatRow = (entry: MinifierWithScore) => {
+	if (isSuccessful(entry)) {
+		return {
+			name: entry.minifierName,
+			sizeOverhead: roundTo(entry.pctAboveSmallest, 2),
+			speedPenalty: roundTo(entry.speedPenalty, 2),
+			label: `${formatOverhead(entry.pctAboveSmallest)} · ${formatSpeedRatio(entry.speedRatio)}`,
+		};
+	}
+
+	const { result } = entry.minifier;
+	const label = 'error' in result
+		? (
+			isTimeout(result)
+				? 'Timed out (>10s)'
+				: `Failed (${getErrorSummary(result.error)})`
+		)
+		: '';
+
+	return {
+		name: entry.minifierName,
+		sizeOverhead: 0,
+		speedPenalty: 0,
+		label,
+	};
+};
+
+// Serialized by quickchart-js as JS source; must only reference `context`, never outer bindings.
+const rowLabelFormatter = (_value: number, context: Context) => {
+	const dataset = context.dataset as ScoreBarDataset;
+	return dataset.rowLabels?.[context.dataIndex] ?? '';
+};
+
+const rowLabelColor = (context: Context) => {
+	const dataset = context.dataset as ScoreBarDataset;
+	const text = dataset.rowLabels?.[context.dataIndex] ?? '';
+	return text.startsWith('+') ? (dataset.okColor ?? '#333') : (dataset.errorColor ?? '#dc2626');
+};
+
+export const getBarChartConfig = (
 	name: string,
 	artifact: Artifact,
 	minifiedWithScores: MinifierWithScore[],
-	isDarkMode?: boolean,
-) => {
+	isDarkMode = false,
+): QuickChartConfig => {
 	const colors = isDarkMode ? darkMode : lightMode;
-	const successfulMinifiers = minifiedWithScores.filter(isSuccessful);
-	const labels = successfulMinifiers.map(m => m.minifierName);
-	const minzippedData = successfulMinifiers.map(m => m.minifier.result.data.minzippedBytes);
+	const successful = minifiedWithScores.filter(isSuccessful);
+	const bestMinzipped = successful.length > 0
+		? Math.min(...successful.map(entry => entry.minifier.result.data.minzippedBytes))
+		: undefined;
+	const fastestTime = successful.length > 0
+		? Math.min(...successful.map(entry => entry.minifier.result.data.time))
+		: undefined;
 
-	const myChart = new QuickChart();
-	myChart.setFormat('svg');
-	myChart.setWidth(720);
-	myChart.setHeight(400);
-	myChart.setBackgroundColor('transparent');
-	myChart.setVersion('4');
-	myChart.setConfig({
+	const subtitle = bestMinzipped !== undefined && fastestTime !== undefined
+		? `Best minzipped: ${byteSize(bestMinzipped)} · Fastest: ${formatMs(fastestTime)} · Original: ${byteSize(artifact.gzipSize)} gzip`
+		: `No successful runs · Original: ${byteSize(artifact.gzipSize)} gzip`;
+
+	const rows = minifiedWithScores.map(formatRow);
+
+	const sizeDataset: ScoreBarDataset = {
+		label: 'Size overhead (+%)',
+		data: rows.map(row => row.sizeOverhead),
+		backgroundColor: colors.sizeBar,
+		datalabels: { display: false },
+	};
+
+	const speedDataset: ScoreBarDataset = {
+		label: 'Speed penalty (0.3 * log2 speed)',
+		data: rows.map(row => row.speedPenalty),
+		backgroundColor: colors.speedBar,
+		rowLabels: rows.map(row => row.label),
+		okColor: colors.text,
+		errorColor: colors.errorText,
+	};
+
+	return {
 		type: 'bar',
 		data: {
-			labels: ['Original', ...labels],
-			datasets: [
-				{
-					label: 'Gzipped Size',
-					data: [artifact.gzipSize, ...minzippedData],
-					backgroundColor: [
-						'rgba(150, 150, 150, 0.7)',
-						...labels.map(lbl => getColorFromName(lbl, 0.7)),
-					],
-					borderColor: [
-						'rgb(150, 150, 150)',
-						...labels.map(lbl => getColorFromName(lbl)),
-					],
-					borderWidth: 1,
-				},
-			],
+			labels: rows.map(row => row.name),
+			datasets: [sizeDataset, speedDataset],
 		},
 		options: {
+			indexAxis: 'y',
+			layout: {
+				padding: {
+					right: 110,
+				},
+			},
 			scales: {
 				x: {
-					ticks: {
-						color: colors.text,
-						maxRotation: 45,
-						minRotation: 45,
-					},
-					grid: {
-						display: false,
-					},
-				},
-				y: {
+					stacked: true,
 					min: 0,
+					...(successful.length === 0 ? { suggestedMax: 10 } : {}),
 					ticks: {
 						color: colors.text,
-						callback: byteFormatter,
-						font: {
-							size: 10,
-						},
+						font: { size: 10 },
 					},
 					title: {
 						display: true,
-						text: 'Gzipped Size',
+						text: 'Score (size overhead % + speed penalty, lower is better)',
 						color: colors.text,
-						font: {
-							size: 14,
-						},
+						font: { size: 12 },
 					},
 					grid: {
 						color: colors.grid,
+					},
+				},
+				y: {
+					stacked: true,
+					ticks: {
+						color: colors.text,
+						font: { size: 11 },
+					},
+					grid: {
+						display: false,
 					},
 				},
 			},
@@ -130,39 +177,51 @@ export const getBarChartUrl = (
 				title: {
 					display: true,
 					text: `${name} v${artifact.version}`,
-					font: {
-						size: 20,
-					},
+					font: { size: 18 },
 					color: colors.text,
 				},
+				subtitle: {
+					display: true,
+					text: subtitle,
+					color: colors.muted,
+					font: { size: 11 },
+					padding: { bottom: 8 },
+				},
 				legend: {
-					display: false,
+					display: true,
+					position: 'top',
+					labels: {
+						color: colors.text,
+						boxWidth: 12,
+						font: { size: 11 },
+					},
 				},
 				datalabels: {
-					labels: {
-						bytes: {
-							anchor: 'end',
-							align: 'top',
-							formatter: byteFormatter,
-							color: colors.text,
-							font: { size: 11 },
-						},
-						percent: {
-							anchor: 'center',
-							align: 'center',
-							formatter: percentFormatter,
-							color: '#fff',
-							font: {
-								size: 11,
-								weight: 'bold',
-							},
-							clamp: true,
-						},
-					},
+					anchor: 'end',
+					align: 'end',
+					offset: 6,
+					color: rowLabelColor,
+					font: { size: 11 },
+					formatter: rowLabelFormatter,
 				},
 			},
 		},
-	});
+	};
+};
 
-	return myChart.getUrl();
+export const getBarChartUrl = (
+	name: string,
+	artifact: Artifact,
+	minifiedWithScores: MinifierWithScore[],
+	isDarkMode = false,
+) => {
+	const chartHeight = Math.max(260, 145 + (minifiedWithScores.length * 22));
+	const chart = new QuickChart();
+	chart.setFormat('svg');
+	chart.setWidth(720);
+	chart.setHeight(chartHeight);
+	chart.setBackgroundColor('transparent');
+	chart.setVersion('4');
+	chart.setConfig(getBarChartConfig(name, artifact, minifiedWithScores, isDarkMode));
+	return chart.getUrl();
 };

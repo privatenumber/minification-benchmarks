@@ -45,6 +45,7 @@ _Benchmarks last updated <!-- lastUpdated:start --><relative-time datetime="2026
 - Each minifier is executed in its own process with a 10s timeout for the whole run, including validation
 - Artifact integrity is verified by a test before and after minification
 - Each minifier is minimally configured (sourcemaps & comments disabled), comparing out-of-the-box experience
+- Benchmarks measure standalone single-file minification on pre-built library files; real-world bundler pipelines also apply tree-shaking, scope hoisting, and cross-module dead-code elimination, which can change relative output sizes
 - Minifier upgrade PRs are automated via [WhiteSource Renovate](https://www.whitesourcesoftware.com/free-developer-tools/renovate/)
 - Benchmarks are updated on every PR from this repository via [GitHub Actions](https://github.com/privatenumber/minification-benchmarks/actions/workflows/benchmark.yml)
 - The raw benchmark data is available in [`/packages/data/data/data.json`](/packages/data/data/data.json)
@@ -54,11 +55,17 @@ _Benchmarks last updated <!-- lastUpdated:start --><relative-time datetime="2026
 
 ### Ranking
 
-For each benchmark, minifiers are ranked by a score that reflects the best balance of trade-offs.
+For each benchmark, minifiers are ranked by a scale-free balanced score (lower is better):
 
-The score combines minzipped size and minification time. Size has a fixed weight of 0.85, while time starts at 0.15 and rises smoothly up to 0.50 based on the ratio to the median time, using a [logistic sigmoid function](https://en.wikipedia.org/wiki/Sigmoid_function). This avoids harsh cutoffs while still penalizing extreme slowness.
+```text
+score = pctSizeOverhead + 0.3 * log2(time / fastestTime)
+```
 
-Both size and time are scaled using [min-max normalization](https://en.wikipedia.org/wiki/Feature_scaling#Rescaling_%28min–max_normalization%29) so they can be compared fairly. The result is a context-aware score that helps surface the best overall choice—but make sure to check each column directly if size or speed matters more to you.
+`pctSizeOverhead` is the percentage above the round's smallest minzipped size, and `0.3 * log2(time / fastestTime)` trades roughly 10x speed for 1% minzipped size (`0.3 * log2(10) ≈ 1.0`). Because the score anchors only to the round's best minzipped size and fastest time, adding or removing slower or lower-compression tools never distorts rankings among the remaining tools.
+
+Tools marked with `★` sit on the Pareto frontier for that round (or corpus totals): no other minifier is both smaller-or-equal in minzipped size and faster-or-equal in time with at least one strictly better.
+
+Overall standings and corpus totals include only minifiers that complete every artifact without errors or timeouts. Any failure or timeout disqualifies a minifier from the overall champion and incurs a last-place rank penalty for that round. Make sure to check each column directly if size or speed matters more to you.
 
 
 #### Minified size

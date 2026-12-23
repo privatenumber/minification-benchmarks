@@ -1,147 +1,13 @@
-import fs from 'fs/promises';
-import path from 'path';
+import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { outdent } from 'outdent';
 import { commentMark } from 'comment-mark';
 import { format } from 'date-fns';
-import { capitalize } from 'lodash-es';
-import type { BenchmarkResultSuccessWithRuns } from '@minification-benchmarks/bench/types.ts';
-import { minifiersDirectory } from '@minification-benchmarks/minifiers/utils/minifiers-directory.ts';
 import { getMinifiers } from '@minification-benchmarks/minifiers';
 import md from 'md-pen';
-import { byteSize } from '../utils/byte-size.ts';
-import { percent, formatMs } from './formatting.ts';
 import { getAiAnalysis } from './ai-analysis/index.ts';
 import { getPublishDates } from './get-publish-dates.ts';
-import {
-	getAnalyzedData, type AnalyzedData, type AnalyzedArtifact,
-} from './analyzed-data.ts';
-import { getBarChartUrl } from './bar-chart.ts';
-
-const displayColumn = (
-	text: string,
-	annotation: string,
-	isWinner: boolean,
-) => {
-	const columnText = (
-		md.sup(`${isWinner ? '🏆' : ''}${annotation || ''} `)
-		+ md.code(text)
-	);
-
-	return isWinner ? md.bold(columnText) : columnText;
-};
-
-const compareSpeed = (
-	current: BenchmarkResultSuccessWithRuns,
-	fastest?: BenchmarkResultSuccessWithRuns,
-) => {
-	if (!fastest || current.data.time === fastest.data.time) {
-		return '';
-	}
-	const ratio = current.data.time / fastest.data.time;
-	return md.italic(`${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}x`);
-};
-
-const generateBenchmarkTable = (
-	artifactName: string,
-	artifact: AnalyzedArtifact,
-) => md.table(
-	[
-		['Artifact', 'Original size', 'Gzip size'],
-		[
-			`${md.link(
-				`https://www.npmjs.com/package/${artifactName}/v/${artifact.version}`,
-				`${artifactName} v${artifact.version}`,
-			)} (${md.link(`https://unpkg.com/${artifactName}@${artifact.version}${artifact.filePath}`, 'Source')})`,
-			md.code(byteSize(artifact.size).toString()),
-			md.code(byteSize(artifact.gzipSize).toString()),
-			'',
-		],
-
-		['Minifier', 'Minified size', 'Minzipped size', 'Time'].map(md.bold),
-		...artifact.minifiedWithScores.map(({ minifierName, minifier }, index) => {
-			const { result } = minifier;
-
-			const columns = [
-				`${(index + 1).toString()}. ${md.link(
-					path.relative(process.cwd(), path.join(minifiersDirectory, minifier.minifierPath)),
-					minifierName,
-				)}`,
-			];
-
-			if ('error' in result) {
-				const message = result.error.stage || result.error.message;
-				columns[0] += ` ${
-					md.sub(
-						`❌ ${
-							message === 'timeout'
-								? 'Timed out'
-								: capitalize(message.split('\n')[0].slice(0, 15))
-						}`,
-						{
-							title: message === 'timeout'
-								? 'The whole benchmark process, including validation, exceeded 10 s'
-								: `Failed: ${message}`,
-						},
-					)
-				}`;
-
-				if (message === 'timeout') {
-					columns.push('-', '-', '-');
-				} else {
-					columns.push('❌', '❌ ', '-');
-				}
-			} else {
-				columns.push(
-					displayColumn(
-						byteSize(result.data.minifiedBytes).toString(),
-						percent(artifact.size, result.data.minifiedBytes),
-						artifact.bestMinified.some(([name]) => name === minifierName),
-					),
-					displayColumn(
-						byteSize(result.data.minzippedBytes).toString(),
-						percent(artifact.gzipSize, result.data.minzippedBytes),
-						artifact.bestMinzipped.some(([name]) => name === minifierName),
-					),
-					displayColumn(
-						formatMs(result.data.time),
-						compareSpeed(result, artifact.bestSpeed[0]?.[1].result),
-						artifact.bestSpeed.some(([name]) => name === minifierName),
-					),
-				);
-			}
-
-			return columns;
-		}),
-	],
-	{
-		align: ['left', 'right', 'right', 'right'],
-	},
-);
-
-const generateBenchmarks = (
-	analyzedData: AnalyzedData,
-) => analyzedData
-	.map(
-		([name, artifact]) => {
-			const lightUrl = getBarChartUrl(name, artifact, artifact.minifiedWithScores);
-			const darkUrl = getBarChartUrl(name, artifact, artifact.minifiedWithScores, true);
-
-			/**
-			 * GitHub hides elements whose href ends in #gh-*-mode-only based on the
-			 * GitHub theme. A <picture> media query follows the OS theme instead, and
-			 * the fragment on an <img> src is lost when GitHub proxies it through camo
-			 */
-			return [
-				outdent`
-				<a href="${lightUrl}#gh-light-mode-only"><img src="${lightUrl}"></a>
-				<a href="${darkUrl}#gh-dark-mode-only"><img src="${darkUrl}"></a>
-				`,
-				md.el('div', { align: 'center' }, `\n\n${generateBenchmarkTable(name, artifact)}\n`),
-			].join('\n\n');
-		},
-	)
-	.join('\n\n----\n\n');
+import { getAnalyzedData } from './analyzed-data.ts';
+import { generateBenchmarks } from './benchmarks.ts';
 
 const minifiers = await getMinifiers();
 const publishDates = await getPublishDates(minifiers);
@@ -160,7 +26,7 @@ const minifiersList = md.table([
 	['Minifier', 'Version', 'Release date ↓'],
 	...minifiers
 		// Sort by release date
-		.sort(
+		.toSorted(
 			(a, b) => {
 				const dateA = publishDates.get(a.meta.name)?.getTime() ?? 0;
 				const dateB = publishDates.get(b.meta.name)?.getTime() ?? 0;
@@ -209,6 +75,7 @@ const getLastUpdated = (content: string, fingerprint: string) => {
 	}).format(now);
 	return `<relative-time datetime="${now.toISOString()}">on ${fallback}</relative-time><!-- data:${fingerprint} -->`;
 };
+
 const dataBytes = await fs.readFile(new URL('../data/data.json', import.meta.url));
 const fingerprint = createHash('sha256').update(dataBytes).digest('hex').slice(0, 12);
 
