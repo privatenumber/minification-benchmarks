@@ -1,5 +1,4 @@
 export type Test<T = unknown> = {
-	preprocess?: (code: string) => string;
 	run: (exports: T) => void | Promise<void>;
 };
 

@@ -1,31 +1,36 @@
-const originalLogs = {
-	log: console.log,
-	warn: console.warn,
-	error: console.error,
-};
-
-const debug = (...args: any[]) => {
-	if (process.env.DEBUG) {
-		originalLogs.log.apply(console, args);
-	}
-};
-
+/* eslint-disable no-console */
 export const blockConsole = () => {
-	const methods = Object.keys(originalLogs) as Array<keyof typeof originalLogs>;
+	const originals = {
+		log: console.log,
+		info: console.info,
+		debug: console.debug,
+		warn: console.warn,
+		error: console.error,
+	};
 
-	for (const method of methods) {
-		console[method] = debug;
-	}
-
-	// Restore original console methods
-	const restore = () => {
-		for (const method of methods) {
-			console[method] = originalLogs[method];
+	const debug = (...args: unknown[]) => {
+		if (process.env.DEBUG) {
+			originals.log.apply(console, args);
 		}
+	};
+
+	console.log = debug;
+	console.info = debug;
+	console.debug = debug;
+	console.warn = debug;
+	console.error = debug;
+
+	const restore = () => {
+		console.log = originals.log;
+		console.info = originals.info;
+		console.debug = originals.debug;
+		console.warn = originals.warn;
+		console.error = originals.error;
 	};
 
 	return {
 		restore,
-		...originalLogs,
+		...originals,
 	};
 };
+/* eslint-enable no-console */
