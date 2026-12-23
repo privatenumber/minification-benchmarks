@@ -10,9 +10,19 @@ export default createMinifier(
 				sourcemap: false,
 				legalComments: 'none',
 				treeShaking: true,
+				charset: 'utf8',
 			});
 
 			return minified.code;
+		},
+	},
+	{
+		setup: async () => {
+			// Start and warm the Go --service process before timing begins.
+			await esbuild.transform('');
+		},
+		teardown: async () => {
+			await esbuild.stop();
 		},
 	},
 );

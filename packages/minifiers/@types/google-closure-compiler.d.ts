@@ -40,6 +40,7 @@ declare module 'google-closure-compiler' {
 		parse_inline_source_maps?: boolean;
 
 		// Output shaping
+		charset?: string;
 		assume_function_wrapper?: boolean;
 		emit_use_strict?: boolean;
 
@@ -51,11 +52,21 @@ declare module 'google-closure-compiler' {
 	};
 
 	class Compiler {
+		JAR_PATH: string | null;
+
+		javaPath: string;
+
 		constructor(options?: CompilerOptions);
+
 		run(
-			callback: (exitCode: number, stdOut: string, stdErr: string) => void
+			callback: (exitCode: number | null, stdOut: string, stdErr: string) => void
 		): void;
 	}
 
 	export default Compiler;
+}
+
+declare module 'google-closure-compiler/lib/utils.js' {
+	export const getNativeImagePath: () => string | undefined;
+	export const getFirstSupportedPlatform: (platforms: string[]) => string;
 }

@@ -111,6 +111,9 @@ importers:
       '@types/react-dom':
         specifier: ^17.0.11
         version: 17.0.26(@types/react@17.0.88)
+      manten:
+        specifier: ^2.0.2
+        version: 2.0.2
 
   packages/bench:
     dependencies:
@@ -239,9 +242,6 @@ importers:
       mem:
         specifier: ^9.0.2
         version: 9.0.2
-      nano-spawn:
-        specifier: ^2.0.0
-        version: 2.0.0
       oxc-minify:
         specifier: ^0.159.0
         version: 0.159.0
@@ -252,6 +252,9 @@ importers:
         specifier: ^3.19.3
         version: 3.19.3
     devDependencies:
+      '@minification-benchmarks/artifacts':
+        specifier: workspace:*
+        version: link:../artifacts
       '@types/uglify-js':
         specifier: ^3.17.0
         version: 3.17.5

@@ -1,2 +1,10 @@
 export { getMinifier, getMinifiers } from './utils/get-minifier.ts';
-export type { MinifierLoaded, MinifierFunction } from './utils/create-minifier.ts';
+export {
+	createMinifier,
+	measureMinifier,
+	type MinifierLoaded,
+	type MinifierFunction,
+	type MinifierHooks,
+	type MinifySubject,
+	type MinifiedResult,
+} from './utils/create-minifier.ts';

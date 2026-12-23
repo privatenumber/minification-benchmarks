@@ -1,12 +1,15 @@
-import assert from 'assert';
+import assert from 'node:assert';
 import UglifyJs from 'uglify-js';
 import { createMinifier } from '../utils/create-minifier.ts';
 
 export default createMinifier(
 	'uglify-js',
 	{
-		default: async ({ code }) => {
-			const minified = await UglifyJs.minify(code, {
+		default: ({ code }) => {
+			// UglifyJS defaults `module` to true when omitted, which assumes strict ES
+			// module semantics and strips top-level `"use strict";` from CJS/UMD scripts.
+			const minified = UglifyJs.minify(code, {
+				module: false,
 				sourceMap: false,
 			});
 
@@ -14,8 +17,9 @@ export default createMinifier(
 
 			return minified.code;
 		},
-		'no compress': async ({ code }) => {
-			const minified = await UglifyJs.minify(code, {
+		'no compress': ({ code }) => {
+			const minified = UglifyJs.minify(code, {
+				module: false,
 				sourceMap: false,
 				compress: false,
 			});
