@@ -78,17 +78,53 @@ test('validates an empty string rather than substituting original code', async (
 		filePath: 'index.js',
 	});
 	artifact.code = 'module.exports = 1';
-	let testedCode: string | undefined;
+	let receivedExports: unknown;
 	artifact.loadTest = async () => ({
-		preprocess: (code) => {
-			testedCode = code;
-			return code;
+		run: (exports) => {
+			receivedExports = exports;
 		},
-		run: () => {},
 	});
 	await artifact.validate('');
-	expect(testedCode).toBe('');
+	expect(receivedExports).toStrictEqual({});
 }, 5000);
+
+/* eslint-disable no-console */
+test('blocks all console levels during validation and restores them on failure', async () => {
+	const artifact = new Artifact({
+		package: 'example',
+		filePath: 'index.js',
+	});
+	const originalConsole = {
+		log: console.log,
+		info: console.info,
+		debug: console.debug,
+		warn: console.warn,
+		error: console.error,
+	};
+	const seenDuringRun: Record<string, unknown> = {};
+	artifact.loadTest = async () => ({
+		run: () => {
+			seenDuringRun.log = console.log;
+			seenDuringRun.info = console.info;
+			seenDuringRun.debug = console.debug;
+			seenDuringRun.warn = console.warn;
+			seenDuringRun.error = console.error;
+			throw new Error('boom');
+		},
+	});
+	await expect(artifact.validate('module.exports = 1')).rejects.toThrow('boom');
+	expect(seenDuringRun.log).not.toBe(originalConsole.log);
+	expect(seenDuringRun.info).not.toBe(originalConsole.info);
+	expect(seenDuringRun.debug).not.toBe(originalConsole.debug);
+	expect(seenDuringRun.warn).not.toBe(originalConsole.warn);
+	expect(seenDuringRun.error).not.toBe(originalConsole.error);
+	expect(console.log).toBe(originalConsole.log);
+	expect(console.info).toBe(originalConsole.info);
+	expect(console.debug).toBe(originalConsole.debug);
+	expect(console.warn).toBe(originalConsole.warn);
+	expect(console.error).toBe(originalConsole.error);
+}, 5000);
+/* eslint-enable no-console */
 
 test('parses stdout when a successful benchmark writes to stderr', async ({ signal }) => {
 	const processResult = await runNode(
