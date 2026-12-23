@@ -1,9 +1,12 @@
 import { loadPackageJson, getPackageJsonMeta } from './package-json.ts';
 import { loadComposerInstalled, getMeta } from './composer.ts';
 
+export type ModuleFormat = 'cjs' | 'esm';
+
 export type MinifySubject = {
 	code: string;
 	filePath: string;
+	format?: ModuleFormat;
 };
 
 export type MinifierFunction = (

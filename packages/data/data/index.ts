@@ -71,12 +71,16 @@ const getArtifact = (
 	artifact: ArtifactLoaded,
 ): Artifact | false => {
 	const foundArtifact = getData()[artifact.name];
+	if (!foundArtifact) {
+		return false;
+	}
 	const hasArtifact = (
-		foundArtifact?.version === artifact.packageJson.version
-		&& (foundArtifact?.package ?? artifact.name) === artifact.meta.package
-		&& foundArtifact?.filePath === artifact.filePath
-		&& foundArtifact?.artifactContentHash === artifact.contentHash
-		&& foundArtifact?.testFileHash === artifact.testFileHash
+		foundArtifact.version === artifact.packageJson.version
+		&& (foundArtifact.package ?? artifact.name) === artifact.meta.package
+		&& (foundArtifact.format ?? 'cjs') === artifact.format
+		&& foundArtifact.filePath === artifact.filePath
+		&& foundArtifact.artifactContentHash === artifact.contentHash
+		&& foundArtifact.testFileHash === artifact.testFileHash
 	);
 
 	return hasArtifact && foundArtifact;
@@ -204,6 +208,7 @@ export const saveResults = async (
 		getData()[artifact.name] = foundArtifact;
 	}
 
+	foundArtifact.format = artifact.format;
 	const minifierName = getMinifierName(minifier, minifierInstance);
 	foundArtifact.minified[minifierName] = {
 		minifierPath: minifier.minifierPath!,

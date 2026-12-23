@@ -6,6 +6,7 @@ import {
 	formatMs,
 	formatOverhead,
 	formatSpeedRatio,
+	formatStandingsByFormat,
 } from '../formatting.ts';
 import { SPEED_WEIGHT } from '../scoring.ts';
 import {
@@ -91,7 +92,7 @@ const formatRoundSection = (
 		: `npm package "${artifactName}"`;
 
 	return outdent`
-	## Round ${round}: ${source} (${byteSize(artifact.size)} raw, ${byteSize(artifact.gzipSize)} gzipped)
+	## Round ${round}: ${source} (${byteSize(artifact.size)} raw, ${byteSize(artifact.gzipSize)} gzipped${artifact.format === 'esm' ? ', ESM' : ''})
 	Pareto frontier: ${artifact.paretoMinifiers.join(', ') || 'none'}
 
 	${header}
@@ -171,6 +172,7 @@ export const getMessage = (
 ) => {
 	const summary = getCorpusTotals(data);
 	const { champion, standings, allStandings } = summary;
+	const byFormat = formatStandingsByFormat(summary);
 	const runnerUp = standings[1];
 	const reliability = collectReliability(data);
 	const rounds = data.toSorted(
@@ -209,7 +211,7 @@ export const getMessage = (
 	${runnerUp ? `Runner-up: ${runnerUp.name}, with ${runnerUp.wins} round wins (average rank ${runnerUp.averageRank.toFixed(2)}).` : ''}
 
 	# Corpus totals (all ${data.length} artifacts completed)
-	${formatCorpusSection(summary)}
+	${formatCorpusSection(summary)}${byFormat ? `\n\n## Standings by format\n${byFormat}` : ''}
 
 	# Completion & reliability
 	${reliabilityLines}

@@ -4,13 +4,14 @@ import { createMinifier } from '../utils/create-minifier.ts';
 export default createMinifier(
 	'esbuild',
 	{
-		default: async ({ code }) => {
+		default: async ({ code, format }) => {
 			const minified = await esbuild.transform(code, {
 				minify: true,
 				sourcemap: false,
 				legalComments: 'none',
 				treeShaking: true,
 				charset: 'utf8',
+				format: format === 'esm' ? 'esm' : undefined,
 			});
 
 			return minified.code;

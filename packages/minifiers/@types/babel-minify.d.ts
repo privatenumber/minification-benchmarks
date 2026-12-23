@@ -4,6 +4,7 @@ declare module 'babel-minify' {
 		minifyOptions: Record<string, unknown> | undefined,
 		overrides?: {
 			sourceMaps?: boolean;
+			sourceType?: 'module' | 'script';
 			comments?: boolean;
 		},
 	): { code: string };

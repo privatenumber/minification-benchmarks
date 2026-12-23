@@ -5,7 +5,7 @@
 - Use Node.js v26.13.0, as specified in `.nvmrc`, and the pnpm version in the root `package.json` `packageManager` field.
 - Run `pnpm install` from the repository root.
 - Install PHP and Composer, then run `composer install` in `packages/minifiers` for `tedivm/jshrink`.
-- Install Java 21 for `google-closure-compiler`.
+- `google-closure-compiler` uses its bundled native binary when available. Install Java 21 only if your platform needs the JAR fallback.
 - `@cminify/cminify-linux-x64` runs only on Linux x64.
 
 Run the commands below from the repository root.
@@ -64,4 +64,8 @@ Add a file or directory under `packages/minifiers/minifiers/` that default-expor
 
 ## Add an artifact
 
-Add `packages/artifacts/artifacts/<name>/index.ts` that default-exports `defineArtifact({ package, filePath })`, and a `test.ts` that default-exports a `defineTest` test. Add the pinned artifact dependency to `packages/artifacts/package.json`. See `packages/artifacts/artifacts/vue/` for an example.
+Add `./packages/artifacts/artifacts/<name>/index.ts` that default-exports `defineArtifact({ package, filePath })`, and a `test.ts` that default-exports a `defineTest` test. Pin the dependency in `./packages/artifacts/package.json`.
+
+- CommonJS and UMD bundles use the default `format: 'cjs'`. Use `format: 'esm'` for a self-contained ES module. Its exports are loaded from a temporary `.mjs` file, so relative imports are not supported.
+- For an npm alias, set `package` to the published package name and `packageDirectory` to the alias. See [Vue 3](../packages/artifacts/artifacts/vue3/index.ts).
+- Use `run(exports)` for ordinary tests or `runWithDom(exports, container)` if the bundle needs a browser environment during loading or validation. Unmount any app in a `finally` block, as in the [Vue 3 test](../packages/artifacts/artifacts/vue3/test.ts).

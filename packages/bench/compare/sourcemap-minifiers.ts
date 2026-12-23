@@ -27,10 +27,14 @@ type OxcMinifyModule = {
 	minifySync: (
 		filename: string,
 		sourceText: string,
-		options?: { sourcemap?: boolean },
+		options?: {
+			sourcemap?: boolean;
+			module?: boolean;
+		},
 	) => {
 		code: string;
 		map?: unknown;
+		errors: { message: string }[];
 	};
 };
 
@@ -87,7 +91,7 @@ const getRunnerKey = (minifierName: string, instance: string) => (
 );
 
 const sourcemapRunners: Record<string, SourcemapRunner> = {
-	esbuild: async ({ code }) => {
+	esbuild: async ({ code, format }) => {
 		const esbuild = minifiersRequire('esbuild') as EsbuildModule;
 		const minified = await esbuild.transform(code, {
 			minify: true,
@@ -95,6 +99,7 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 			legalComments: 'none',
 			treeShaking: true,
 			charset: 'utf8',
+			format: format === 'esm' ? 'esm' : undefined,
 		});
 		return {
 			code: minified.code,
@@ -102,19 +107,26 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	'oxc-minify': async ({ code, filePath }) => {
+	'oxc-minify': async ({ code, filePath, format }) => {
 		const oxc = minifiersRequire('oxc-minify') as OxcMinifyModule;
-		const minified = oxc.minifySync(filePath, code, { sourcemap: true });
+		const minified = oxc.minifySync(filePath, code, {
+			sourcemap: true,
+			module: format === 'esm',
+		});
+		if (minified.errors.length > 0) {
+			throw new Error(minified.errors.map(error => error.message).join('\n'));
+		}
 		return {
 			code: minified.code,
 			map: stringifyMap(minified.map),
 		};
 	},
 
-	'@swc/core': async ({ code }) => {
+	'@swc/core': async ({ code, format }) => {
 		const swc = minifiersRequire('@swc/core') as SwcModule;
 		const minified = swc.minifySync(code, {
 			ecma: 2024,
+			module: format === 'esm',
 			compress: true,
 			mangle: true,
 			sourceMap: true,
@@ -125,10 +137,11 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	terser: async ({ code }) => {
+	terser: async ({ code, format }) => {
 		const terser = minifiersRequire('terser') as TerserModule;
 		const minified = await terser.minify(code, {
 			ecma: 2024,
+			module: format === 'esm',
 			sourceMap: true,
 			output: {
 				comments: false,
@@ -140,10 +153,11 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	'terser (no compress)': async ({ code }) => {
+	'terser (no compress)': async ({ code, format }) => {
 		const terser = minifiersRequire('terser') as TerserModule;
 		const minified = await terser.minify(code, {
 			ecma: 2024,
+			module: format === 'esm',
 			sourceMap: true,
 			output: {
 				comments: false,
@@ -156,10 +170,10 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	'uglify-js': async ({ code }) => {
+	'uglify-js': async ({ code, format }) => {
 		const UglifyJs = minifiersRequire('uglify-js') as UglifyJsModule;
 		const minified = UglifyJs.minify(code, {
-			module: false,
+			module: format === 'esm',
 			sourceMap: true,
 		});
 		assert.ok(!minified.error, minified.error);
@@ -169,10 +183,10 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	'uglify-js (no compress)': async ({ code }) => {
+	'uglify-js (no compress)': async ({ code, format }) => {
 		const UglifyJs = minifiersRequire('uglify-js') as UglifyJsModule;
 		const minified = UglifyJs.minify(code, {
-			module: false,
+			module: format === 'esm',
 			sourceMap: true,
 			compress: false,
 		});
@@ -183,10 +197,11 @@ const sourcemapRunners: Record<string, SourcemapRunner> = {
 		};
 	},
 
-	'babel-minify': async ({ code }) => {
+	'babel-minify': async ({ code, format }) => {
 		const babelMinify = minifiersRequire('babel-minify') as BabelMinifyFunction;
 		const minified = babelMinify(code, undefined, {
 			sourceMaps: true,
+			sourceType: format === 'esm' ? 'module' : 'script',
 			comments: false,
 		});
 		return {

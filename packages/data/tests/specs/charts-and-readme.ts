@@ -2,6 +2,7 @@ import { describe, expect, test } from 'manten';
 import { allFailed, benchmarkData } from '../fixtures/benchmark-data.ts';
 import { getAnalyzedData, isSuccessful } from '../../update-readme/analyzed-data.ts';
 import { getBarChartConfig, getBarChartUrl } from '../../update-readme/bar-chart.ts';
+import { getMessage } from '../../update-readme/ai-analysis/get-message.ts';
 import {
 	generateBenchmarkTable,
 	generateBenchmarks,
@@ -126,6 +127,35 @@ describe('charts and readme tables', () => {
 		expect(markdown).toContain('[Source](https://unpkg.com/vue@3.5.0/dist/vue.esm-browser.js)');
 		expect(markdown).toContain('[react v1.0.0](https://www.npmjs.com/package/react/v/1.0.0)');
 		expect(markdown).toContain('[Source](https://unpkg.com/react@1.0.0/index.js)');
+	});
+
+	test('ranks CJS-only tools separately without making them eligible overall', () => {
+		const { react, vue3 } = benchmarkData;
+		const cjs = getAnalyzedData({ react });
+		expect(generateOverallTable(cjs)).not.toContain('Standings by format');
+		expect(getMessage([], new Map(), cjs)).not.toContain('Standings by format');
+
+		const mixed = getAnalyzedData({
+			react,
+			vue3: {
+				...vue3,
+				minified: {
+					...vue3.minified,
+					'@cminify/cminify-linux-x64': allFailed.broken.minified.toolB,
+					'google-closure-compiler': allFailed.broken.minified.toolA,
+				},
+			},
+		});
+		for (const output of [generateOverallTable(mixed), getMessage([], new Map(), mixed)]) {
+			const [overall, formats] = output.split('Standings by format');
+			expect(overall).not.toContain('[google-closure-compiler]');
+			expect(overall).not.toContain('[@cminify/cminify-linux-x64]');
+			expect(formats).toMatch(/CJS \(1\)\s*\|\s*ESM \(1\)/);
+			for (const tool of ['@cminify/cminify-linux-x64', 'google-closure-compiler']) {
+				const row = formats.split('\n').find(line => line.includes(tool));
+				expect(row).toMatch(/Rank \d+, 0 wins\s*\|\s*Incomplete \(0\/1\)/);
+			}
+		}
 	});
 
 	test('renders overall corpus table, +% overhead, Pareto markers, and GitHub theme fragments', () => {

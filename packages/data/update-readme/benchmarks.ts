@@ -10,6 +10,7 @@ import {
 	formatMs,
 	formatOverhead,
 	formatSpeedRatio,
+	formatStandingsByFormat,
 	getErrorSummary,
 	percent,
 } from './formatting.ts';
@@ -153,6 +154,11 @@ export const generateOverallTable = (analyzedData: AnalyzedData) => {
 		sections.push(formatIncompleteSummary(summary.incomplete, summary.artifactCount));
 	}
 
+	const byFormat = formatStandingsByFormat(summary);
+	if (byFormat) {
+		sections.push(md.h4('Standings by format'), byFormat);
+	}
+
 	return sections.join('\n\n');
 };
 
@@ -163,7 +169,7 @@ const getArtifactLinks = (artifactName: string, artifact: AnalyzedArtifact) => {
 		`${artifactName} v${artifact.version}`,
 	);
 	const source = md.link(`https://unpkg.com/${packageName}@${artifact.version}${artifact.filePath}`, 'Source');
-	return `${registry} (${source})`;
+	return `${registry} (${source})${artifact.format === 'esm' ? ' ESM' : ''}`;
 };
 
 export const generateBenchmarkTable = (

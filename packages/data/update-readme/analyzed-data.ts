@@ -91,6 +91,26 @@ export const getChampion = (data: AnalyzedData) => computeStandings(
 	data.map(([, artifact]) => artifact.minifiedWithScores),
 );
 
+const getFormatStandings = (data: AnalyzedData) => {
+	const { cjs, esm } = Object.groupBy(data, ([, artifact]) => artifact.format ?? 'cjs');
+	if (!cjs || !esm) {
+		return [];
+	}
+
+	return ([['CJS', cjs], ['ESM', esm]] as const).map(([format, subset]) => {
+		const { allStandings } = getChampion(subset);
+		return {
+			format,
+			artifactCount: subset.length,
+			byName: new Map(allStandings.map((standing, index) => [standing.name, {
+				rank: standing.eligible ? index + 1 : undefined,
+				wins: standing.wins,
+				completedRounds: standing.completedRounds,
+			}])),
+		};
+	});
+};
+
 /** Sorted by roundWins descending, averageRank ascending, then name. Not by corpus score. */
 export const getCorpusTotals = (data: AnalyzedData) => {
 	const summary = computeCorpusTotals(data.map(([, artifact]) => artifact.minifiedWithScores));
@@ -123,6 +143,7 @@ export const getCorpusTotals = (data: AnalyzedData) => {
 
 	return {
 		...summary,
+		formats: getFormatStandings(data),
 		totalOriginalBytes,
 		totalOriginalGzipBytes,
 		totals,

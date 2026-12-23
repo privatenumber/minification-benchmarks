@@ -9,18 +9,27 @@ import { runNode } from '../utils/run-node.ts';
 const compareCliPath = fileURLToPath(new URL('../../compare/cli.ts', import.meta.url));
 
 test('sourcemap generation preserves the configured minifier output', async () => {
-	const input = {
-		code: '"use strict";function f(x){return x===null||x===undefined?undefined:x.bar}module.exports=["日本語",f];',
-		filePath: 'sample.js',
-	};
-	for (const name of ['esbuild', 'swc', 'terser', 'uglify-js']) {
+	const inputs = [
+		{
+			code: '"use strict";function f(x){return x===null||x===undefined?undefined:x.bar}module.exports=["日本語",f];',
+			filePath: 'sample.js',
+		},
+		{
+			code: 'const value = 42; export function read() { return value; }',
+			filePath: 'sample.js',
+			format: 'esm',
+		},
+	] as const;
+	for (const name of ['esbuild', 'swc', 'terser', 'uglify-js', 'oxc-minify', 'babel-minify']) {
 		const minifier = await getMinifier(name);
 		await minifier.setup?.();
 		try {
 			for (const [instance, minify] of Object.entries(minifier.instances)) {
-				const mapped = await minifyWithSourcemap(minifier.name, instance, input);
-				expect(mapped.code).toBe(await minify(input));
-				expect(JSON.parse(mapped.map)).toMatchObject({ version: 3 });
+				for (const input of inputs) {
+					const mapped = await minifyWithSourcemap(minifier.name, instance, input);
+					expect(mapped.code).toBe(await minify(input));
+					expect(JSON.parse(mapped.map)).toMatchObject({ version: 3 });
+				}
 			}
 		} finally {
 			await minifier.teardown?.();
