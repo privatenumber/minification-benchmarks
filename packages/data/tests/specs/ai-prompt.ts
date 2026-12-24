@@ -1,33 +1,14 @@
 import { describe, expect, test } from 'manten';
-import type { MinifierLoaded } from '@minification-benchmarks/minifiers';
+import { getData } from '../../data/index.ts';
+import { benchmarkData } from '../fixtures/benchmark-data.ts';
 import { getAnalyzedData } from '../../update-readme/analyzed-data.ts';
 import { getMessage } from '../../update-readme/ai-analysis/get-message.ts';
 import { getAnalysisPrompt } from '../../update-readme/ai-analysis/index.ts';
 
-const mockMinifiers = [
-	'babel-minify',
-	'bun',
-	'@cminify/cminify-linux-x64',
-	'esbuild',
-	'google-closure-compiler',
-	'tedivm/jshrink',
-	'oxc-minify',
-	'@swc/core',
-	'@tdewolff/minify',
-	'terser',
-	'uglify-js',
-].map(name => ({
-	name,
-	meta: {
-		name,
-		version: '1.0.0',
-	},
-})) as MinifierLoaded[];
-
 describe('ai prompt completeness', () => {
 	test('getMessage includes all 13 instances, raw & minzipped sizes, timeouts, and every error', () => {
-		const analyzed = getAnalyzedData();
-		const message = getMessage(mockMinifiers, new Map(), analyzed);
+		const analyzed = getAnalyzedData(benchmarkData);
+		const message = getMessage([], new Map(), analyzed);
 
 		expect(message).toContain('# Scoring method');
 		expect(message).toContain('pctSizeOverhead + 0.3 * log2(time / fastestTime)');
@@ -57,6 +38,7 @@ describe('ai prompt completeness', () => {
 		const roundsSection = message.split('# Race results\n')[1].split('\n# Eliminated')[0];
 		const rounds = roundsSection.split(/^## Round /m).slice(1);
 		expect(rounds.length).toBe(12);
+		expect(roundsSection).toContain('artifact "vue3" from npm package "vue"');
 
 		for (const roundText of rounds) {
 			expect(roundText).toContain('| Raw minified | Minzipped | Overhead vs smallest |');
@@ -91,9 +73,27 @@ describe('ai prompt completeness', () => {
 		expect(eliminatedSection).not.toContain('## google-closure-compiler');
 	});
 
-	test('getAnalysisPrompt loads system-prompt.txt with updated scoring and error/timeout rules', async () => {
-		const analyzed = getAnalyzedData();
-		const { instructions, prompt } = await getAnalysisPrompt(mockMinifiers, new Map(), analyzed);
+	test('lists each live artifact and all of its minifier instances in its own round', () => {
+		const liveData = getData();
+		const message = getMessage([], new Map(), getAnalyzedData(liveData));
+		const results = message.split('# Race results\n')[1].split('\n# Eliminated')[0];
+		const rounds = new Map(results.split(/^## Round /m).slice(1).map(round => [
+			round.match(/^\d+: (?:npm package|artifact) "([^"]+)"/)?.[1],
+			round,
+		]));
+		expect(rounds.size).toBe(Object.keys(liveData).length);
+		for (const [name, artifact] of Object.entries(liveData)) {
+			const round = rounds.get(name);
+			expect(round).toBeDefined();
+			for (const minifier of Object.keys(artifact.minified)) {
+				expect(round).toContain(`| ${minifier} |`);
+			}
+		}
+	});
+
+	test('getAnalysisPrompt loads the scoring, error and timeout rules', async () => {
+		const analyzed = getAnalyzedData(benchmarkData);
+		const { instructions, prompt } = await getAnalysisPrompt([], new Map(), analyzed);
 
 		expect(instructions).toContain('pctSizeOverhead + 0.3 * log2(time / fastestTime)');
 		expect(instructions).toContain('raw minified size');

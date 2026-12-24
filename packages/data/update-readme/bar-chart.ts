@@ -2,6 +2,7 @@ import QuickChart from 'quickchart-js';
 import type { Context } from 'chartjs-plugin-datalabels';
 import type { Artifact } from '../types.ts';
 import { byteSize } from '../utils/byte-size.ts';
+import { SPEED_WEIGHT } from './scoring.ts';
 import {
 	formatMs,
 	formatOverhead,
@@ -28,10 +29,10 @@ type ScoreBarDataset = {
 	label: string;
 	data: number[];
 	backgroundColor: string;
-	datalabels?: { display: boolean };
-	rowLabels?: string[];
-	okColor?: string;
-	errorColor?: string;
+	rowLabels: string[];
+	isError: boolean[];
+	okColor: string;
+	errorColor: string;
 };
 
 type QuickChartConfig = Exclude<Parameters<QuickChart['setConfig']>[0], string>;
@@ -60,6 +61,7 @@ const formatRow = (entry: MinifierWithScore) => {
 			name: entry.minifierName,
 			sizeOverhead: roundTo(entry.pctAboveSmallest, 2),
 			speedPenalty: roundTo(entry.speedPenalty, 2),
+			isError: false,
 			label: `${formatOverhead(entry.pctAboveSmallest)} · ${formatSpeedRatio(entry.speedRatio)}`,
 		};
 	}
@@ -77,6 +79,7 @@ const formatRow = (entry: MinifierWithScore) => {
 		name: entry.minifierName,
 		sizeOverhead: 0,
 		speedPenalty: 0,
+		isError: true,
 		label,
 	};
 };
@@ -84,13 +87,12 @@ const formatRow = (entry: MinifierWithScore) => {
 // Serialized by quickchart-js as JS source; must only reference `context`, never outer bindings.
 const rowLabelFormatter = (_value: number, context: Context) => {
 	const dataset = context.dataset as ScoreBarDataset;
-	return dataset.rowLabels?.[context.dataIndex] ?? '';
+	return dataset.rowLabels[context.dataIndex];
 };
 
 const rowLabelColor = (context: Context) => {
 	const dataset = context.dataset as ScoreBarDataset;
-	const text = dataset.rowLabels?.[context.dataIndex] ?? '';
-	return text.startsWith('+') ? (dataset.okColor ?? '#333') : (dataset.errorColor ?? '#dc2626');
+	return dataset.isError[context.dataIndex] ? dataset.errorColor : dataset.okColor;
 };
 
 export const getBarChartConfig = (
@@ -114,7 +116,7 @@ export const getBarChartConfig = (
 
 	const rows = minifiedWithScores.map(formatRow);
 
-	const sizeDataset: ScoreBarDataset = {
+	const sizeDataset = {
 		label: 'Size overhead (+%)',
 		data: rows.map(row => row.sizeOverhead),
 		backgroundColor: colors.sizeBar,
@@ -122,10 +124,11 @@ export const getBarChartConfig = (
 	};
 
 	const speedDataset: ScoreBarDataset = {
-		label: 'Speed penalty (0.3 * log2 speed)',
+		label: `Speed penalty (${SPEED_WEIGHT} * log2 speed)`,
 		data: rows.map(row => row.speedPenalty),
 		backgroundColor: colors.speedBar,
 		rowLabels: rows.map(row => row.label),
+		isError: rows.map(row => row.isError),
 		okColor: colors.text,
 		errorColor: colors.errorText,
 	};

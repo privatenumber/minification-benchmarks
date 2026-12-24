@@ -73,6 +73,7 @@ const getArtifact = (
 	const foundArtifact = getData()[artifact.name];
 	const hasArtifact = (
 		foundArtifact?.version === artifact.packageJson.version
+		&& (foundArtifact?.package ?? artifact.name) === artifact.meta.package
 		&& foundArtifact?.filePath === artifact.filePath
 		&& foundArtifact?.artifactContentHash === artifact.contentHash
 		&& foundArtifact?.testFileHash === artifact.testFileHash
@@ -188,6 +189,7 @@ export const saveResults = async (
 		foundArtifact.runner = runner;
 	} else {
 		foundArtifact = {
+			...(artifact.meta.package === artifact.name ? {} : { package: artifact.meta.package }),
 			version: artifact.packageJson.version,
 			filePath: artifact.filePath,
 			size: artifact.size,

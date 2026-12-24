@@ -42,12 +42,12 @@ _Benchmarks last updated <!-- lastUpdated:start --><relative-time datetime="2026
 
 ## 👟 Methodology
 
-- Each minifier is executed in its own process with a 10s timeout for the whole run, including validation
+- Each sample runs in a fresh process. The 10-second timeout applies only to minification, not setup, cleanup, or validation.
 - Artifact integrity is verified by a test before and after minification
 - Each minifier is minimally configured (sourcemaps & comments disabled), comparing out-of-the-box experience
 - Benchmarks measure standalone single-file minification on pre-built library files; real-world bundler pipelines also apply tree-shaking, scope hoisting, and cross-module dead-code elimination, which can change relative output sizes
 - Minifier upgrade PRs are automated via [WhiteSource Renovate](https://www.whitesourcesoftware.com/free-developer-tools/renovate/)
-- Benchmarks are updated on every PR from this repository via [GitHub Actions](https://github.com/privatenumber/minification-benchmarks/actions/workflows/benchmark.yml)
+- [GitHub Actions](https://github.com/privatenumber/minification-benchmarks/actions/workflows/benchmark.yml) runs the benchmark on non-draft PRs from this repository that target `master`.
 - The raw benchmark data is available in [`/packages/data/data/data.json`](/packages/data/data/data.json)
 
 
@@ -61,11 +61,11 @@ For each benchmark, minifiers are ranked by a scale-free balanced score (lower i
 score = pctSizeOverhead + 0.3 * log2(time / fastestTime)
 ```
 
-`pctSizeOverhead` is the percentage above the round's smallest minzipped size, and `0.3 * log2(time / fastestTime)` trades roughly 10x speed for 1% minzipped size (`0.3 * log2(10) ≈ 1.0`). Because the score anchors only to the round's best minzipped size and fastest time, adding or removing slower or lower-compression tools never distorts rankings among the remaining tools.
+`pctSizeOverhead` is the percentage above the round's smallest minzipped size. A 10x speed advantage offsets about 1% more bytes (`0.3 * log2(10) ≈ 1.0`).
 
-Tools marked with `★` sit on the Pareto frontier for that round (or corpus totals): no other minifier is both smaller-or-equal in minzipped size and faster-or-equal in time with at least one strictly better.
+`★` marks the Pareto frontier for a round or the corpus totals. No other tool is at least as good on both size and time and strictly better on one. Adding or removing a non-frontier tool (slower or larger, with no advantage on the other metric) preserves the other tools' scores and relative order in that round. Removing the only tool with the smallest output can change that order.
 
-Overall standings and corpus totals include only minifiers that complete every artifact without errors or timeouts. Any failure or timeout disqualifies a minifier from the overall champion and incurs a last-place rank penalty for that round. Make sure to check each column directly if size or speed matters more to you.
+Only tools that complete every artifact qualify for the overall standings and corpus totals. A failure or timeout counts as last place in that round. Tools tied for first each win the round. The overall table ranks tools by round wins, then lower average rank, then name, not by the score of their summed sizes and times.
 
 
 #### Minified size
@@ -82,7 +82,7 @@ For users, this measures network transfer size, which is usually the metric that
 
 #### Time
 
-How long minification took (average of 5 runs). Each time is annotated with a multiplier relative to the fastest minifier.
+How long minification took (median of 5 runs). Each time is annotated with a multiplier relative to the fastest minifier.
 
 ## 📋 Results
 

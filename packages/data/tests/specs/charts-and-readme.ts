@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'manten';
-import type { Data } from '../../types.ts';
+import { allFailed, benchmarkData } from '../fixtures/benchmark-data.ts';
 import { getAnalyzedData, isSuccessful } from '../../update-readme/analyzed-data.ts';
 import { getBarChartConfig, getBarChartUrl } from '../../update-readme/bar-chart.ts';
 import {
@@ -77,7 +77,7 @@ const assertArtifactChart = (
 
 describe('charts and readme tables', () => {
 	test('generates light and dark QuickChart URLs without Original bar squashing or inversions', () => {
-		const analyzed = getAnalyzedData();
+		const analyzed = getAnalyzedData(benchmarkData);
 
 		for (const [name, artifact] of analyzed) {
 			assertArtifactChart(name, artifact);
@@ -85,36 +85,6 @@ describe('charts and readme tables', () => {
 	});
 
 	test('handles an artifact where every minifier failed or timed out', () => {
-		const allFailed: Data = {
-			broken: {
-				version: '0.0.1',
-				filePath: '/broken.js',
-				size: 1000,
-				gzipSize: 400,
-				minified: {
-					toolA: {
-						minifierPath: 'a.ts',
-						version: '1.0.0',
-						configHash: '0000000000',
-						node: 'v26.15.1',
-						result: { error: { message: 'timeout' } },
-					},
-					toolB: {
-						minifierPath: 'b.ts',
-						version: '1.0.0',
-						configHash: '0000000000',
-						node: 'v26.15.1',
-						result: {
-							error: {
-								stage: 'minification',
-								message: 'syntax error',
-							},
-						},
-					},
-				},
-			},
-		};
-
 		const [[name, artifact]] = getAnalyzedData(allFailed);
 		const config = getBarChartConfig(name, artifact, artifact.minifiedWithScores, false);
 		const url = getBarChartUrl(name, artifact, artifact.minifiedWithScores, false);
@@ -123,8 +93,43 @@ describe('charts and readme tables', () => {
 		expect(url.includes('Infinity')).toBe(false);
 	});
 
+	test('colors rows by outcome even when a label changes', () => {
+		const [[name, artifact]] = getAnalyzedData({ d3: benchmarkData.d3 });
+		for (const dark of [false, true]) {
+			const config = getBarChartConfig(name, artifact, artifact.minifiedWithScores, dark);
+			const dataset = config.data.datasets[1] as {
+				isError: boolean[];
+				rowLabels: string[];
+			};
+			const color = config.options!.plugins!.datalabels!.color as (context: {
+				dataset: typeof dataset;
+				dataIndex: number;
+			}) => string;
+			const errors = artifact.minifiedWithScores.map(entry => !isSuccessful(entry));
+			expect(dataset.isError).toStrictEqual(errors);
+			dataset.rowLabels[0] = 'Best';
+			dataset.rowLabels[12] = '+ error';
+			expect(color({
+				dataset,
+				dataIndex: 0,
+			})).toBe(dark ? '#f0f6fc' : '#333');
+			expect(color({
+				dataset,
+				dataIndex: 12,
+			})).toBe(dark ? '#f87171' : '#dc2626');
+		}
+	});
+
+	test('keeps the artifact label but links to the actual npm package and source', () => {
+		const markdown = generateBenchmarks(getAnalyzedData(benchmarkData));
+		expect(markdown).toContain('[vue3 v3.5.0](https://www.npmjs.com/package/vue/v/3.5.0)');
+		expect(markdown).toContain('[Source](https://unpkg.com/vue@3.5.0/dist/vue.esm-browser.js)');
+		expect(markdown).toContain('[react v1.0.0](https://www.npmjs.com/package/react/v/1.0.0)');
+		expect(markdown).toContain('[Source](https://unpkg.com/react@1.0.0/index.js)');
+	});
+
 	test('renders overall corpus table, +% overhead, Pareto markers, and GitHub theme fragments', () => {
-		const analyzed = getAnalyzedData();
+		const analyzed = getAnalyzedData(benchmarkData);
 		const overall = generateOverallTable(analyzed);
 
 		expect(overall).toContain('### Overall (all 12 artifacts)');
@@ -142,6 +147,8 @@ describe('charts and readme tables', () => {
 		expect(echartsTable).toContain('(+0.71%)');
 		expect(echartsTable).toContain('(+0.52%)');
 		expect(echartsTable).toContain('★');
+		expect(echartsTable).toContain('13. [google-closure-compiler]');
+		expect(echartsTable).toContain('Minification exceeded 10 s');
 
 		const fullMarkdown = generateBenchmarks(analyzed);
 		expect(fullMarkdown).toContain('#gh-light-mode-only');

@@ -8,11 +8,7 @@ The README ends with commentary written by a language model. This note records h
 
 - **Model:** `glm-5.3` through the OpenCode Go endpoint `https://opencode.ai/zen/go/v1`, called with the AI SDK's `generateText()` and temperature 0. No seed is set.
 - **System prompt:** [`ai-analysis/system-prompt.txt`](../../packages/data/update-readme/ai-analysis/system-prompt.txt), prefixed with today's date.
-- **User message:** built by `getMessage()` in [`ai-analysis/get-message.ts`](../../packages/data/update-readme/ai-analysis/get-message.ts) from the benchmark data. It has four sections:
-  - the minifier versions;
-  - the benchmark's champion and runner-up by round wins;
-  - per-artifact "rounds" listing the best gzip, fastest, most balanced and an honorable mention;
-  - minifiers eliminated by a non-timeout failure.
+- **User message:** [`getMessage()`](../../packages/data/update-readme/ai-analysis/get-message.ts) supplies the minifier versions, scoring method, champion, runner-up, corpus totals and completion record for each tool. Each round lists every instance, its raw and gzipped sizes, time, rank, score, Pareto status and any failure. The final section lists every non-timeout error by tool and artifact. Timeout-only tools are ineligible for the title but do not appear in that section. The [prompt tests](../../packages/data/tests/specs/ai-prompt.ts) check coverage against the live results and exact error details against a [fixed fixture](../../packages/data/tests/fixtures/benchmark-data.ts).
 - **Missing key:** in CI, `getAiAnalysis()` throws without `OPENCODE_GO_API_KEY`. Elsewhere it logs "Skipping AI analysis" and returns nothing. `comment-mark` leaves the `aiAnalysis` and `aiSystemPrompt` regions unchanged, so the rest of the README can update while the commentary still describes older data.
 - **Published input:** the README embeds the full system prompt and message in the `aiSystemPrompt` region, so every published analysis can be traced to its exact input.
 
@@ -70,13 +66,13 @@ Consequences:
 
 ## Champion selection
 
-The benchmark selects the champion in [`analyzed-data.ts`](../../packages/data/update-readme/analyzed-data.ts), not through the model. A minifier that never completed a round, such as one that timed out on every artifact, is also left out of the standings. A minifier is eliminated from the standings if it has any non-timeout error in any artifact. Each artifact is one equally weighted round. Every successful minifier tied for the best score wins that round. The champion has the most round wins. Ties are broken by the lowest mean 1-based rank across artifacts where the minifier appears, then by name in ascending order using direct string comparison. Equal scores share the rank of the first entry with that score.
+The model does not choose the champion. [`analyzed-data.ts`](../../packages/data/update-readme/analyzed-data.ts) passes minzipped bytes and time to the browser-safe [`@minification-benchmarks/data/scoring`](../../packages/data/update-readme/scoring.ts) entry point. Reports can share this logic without loading the benchmark harness or reading `data.json` on import.
 
-Equal weighting rewards consistency across all rounds rather than favoring larger artifacts. The earlier prompt rewarded large artifacts, and the November 9 analysis used that criterion to select `oxc-minify`; see the evidence below. On the current data, `@swc/core` wins 8 of 12 rounds and `oxc-minify` wins 4.
+Each artifact counts as one round. Scores within `1e-9` of the first score in a rank share that rank. Every successful tool ranked first wins the round. Errors and timeouts take last place. A tool must complete every artifact to qualify for the standings and corpus totals. The champion has the most round wins, with ties broken by lower mean rank, then name. This gives each round equal weight even when one artifact accounts for most of the bytes. The [scoring tests](../../packages/data/tests/specs/scoring.ts) cover a corpus where sorting by summed measurements would select a different champion.
 
 Temperature 0 reduces variation in the commentary, but it does not make model output deterministic. The benchmark supplies the winner as a fact rather than relying on the model to choose it.
 
-The generator prepends a code-owned champion line to the model's commentary. The model's prose can still contradict the data. For example, the current README says the victory time difference costs "twenty-two seconds" where 5,712 ms minus 258 ms is about 5.5 seconds. It also says both eliminated minifiers never made it past the starting grid, although `tedivm/jshrink` completed earlier rounds, and says `google-closure-compiler` crossed every finish line, although it timed out on larger artifacts.
+The generator prepends the computed champion to the model's commentary. The prose can still contradict the data. For example, the [November 20 commentary](https://github.com/privatenumber/minification-benchmarks/blob/80c612fe35a2e6e3905bfa542529b82aaff070d1/README.md?plain=1#L427) describes "Mid-pack finishes across the board" for a group including `google-closure-compiler`, despite [four timeouts](https://github.com/privatenumber/minification-benchmarks/blob/80c612fe35a2e6e3905bfa542529b82aaff070d1/README.md?plain=1#L314-L390).
 
 ## Model and prompt audit
 

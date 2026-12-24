@@ -121,6 +121,11 @@ test('cache requires current Node, hashes, runs, and a successful result', async
 		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
 		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 5 })).toBe(true);
 
+		cachedArtifact.package = 'different-package';
+		expect(hasResults(artifact, minifier, 'default')).toBe(false);
+		expect(hasMatchingInputs(artifact, minifier, 'default')).toBe(false);
+		cachedArtifact.package = undefined;
+
 		// Sample count (runs) mismatch invalidates cache
 		expect(hasResults(artifact, minifier, 'default', { runs: 3 })).toBe(false);
 		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 3 })).toBe(false);

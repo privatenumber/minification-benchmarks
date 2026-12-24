@@ -7,9 +7,8 @@ import {
 	formatOverhead,
 	formatSpeedRatio,
 } from '../formatting.ts';
+import { SPEED_WEIGHT } from '../scoring.ts';
 import {
-	SPEED_WEIGHT,
-	getChampion,
 	getCorpusTotals,
 	isHardError,
 	isSuccessful,
@@ -87,9 +86,12 @@ const formatRoundSection = (
 	const header = '| Rank | Minifier | Raw minified | Minzipped | Overhead vs smallest | Time | Speed ratio | Score | Pareto | Status |';
 	const separator = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
 	const rows = artifact.minifiedWithScores.map(formatRoundRow).join('\n');
+	const source = artifact.package
+		? `artifact "${artifactName}" from npm package "${artifact.package}"`
+		: `npm package "${artifactName}"`;
 
 	return outdent`
-	## Round ${round}: npm package "${artifactName}" (${byteSize(artifact.size)} raw, ${byteSize(artifact.gzipSize)} gzipped)
+	## Round ${round}: ${source} (${byteSize(artifact.size)} raw, ${byteSize(artifact.gzipSize)} gzipped)
 	Pareto frontier: ${artifact.paretoMinifiers.join(', ') || 'none'}
 
 	${header}
@@ -98,8 +100,7 @@ const formatRoundSection = (
 	`;
 };
 
-const formatCorpusSection = (data: AnalyzedData) => {
-	const summary = getCorpusTotals(data);
+const formatCorpusSection = (summary: ReturnType<typeof getCorpusTotals>) => {
 	const paretoNames = summary.totals
 		.filter(item => item.pareto)
 		.map(item => item.minifierName);
@@ -168,7 +169,8 @@ export const getMessage = (
 	publishDates: Map<string, Date>,
 	data: AnalyzedData,
 ) => {
-	const { champion, standings, allStandings } = getChampion(data);
+	const summary = getCorpusTotals(data);
+	const { champion, standings, allStandings } = summary;
 	const runnerUp = standings[1];
 	const reliability = collectReliability(data);
 	const rounds = data.toSorted(
@@ -207,7 +209,7 @@ export const getMessage = (
 	${runnerUp ? `Runner-up: ${runnerUp.name}, with ${runnerUp.wins} round wins (average rank ${runnerUp.averageRank.toFixed(2)}).` : ''}
 
 	# Corpus totals (all ${data.length} artifacts completed)
-	${formatCorpusSection(data)}
+	${formatCorpusSection(summary)}
 
 	# Completion & reliability
 	${reliabilityLines}

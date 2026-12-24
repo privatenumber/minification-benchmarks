@@ -18,16 +18,15 @@ import {
 	isTimeout,
 	type AnalyzedArtifact,
 	type AnalyzedData,
-	type MinifierStanding,
 } from './analyzed-data.ts';
+import type { MinifierStanding } from './scoring.ts';
 import { getBarChartUrl } from './bar-chart.ts';
 
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
-const decodedMinifiersDirectory = decodeURIComponent(minifiersDirectory);
 
 const getMinifierRelativePath = (minifierPath: string) => path.relative(
 	repositoryRoot,
-	path.join(decodedMinifiersDirectory, minifierPath),
+	path.join(minifiersDirectory, minifierPath),
 );
 
 const formatSizeAnnotation = (
@@ -157,6 +156,16 @@ export const generateOverallTable = (analyzedData: AnalyzedData) => {
 	return sections.join('\n\n');
 };
 
+const getArtifactLinks = (artifactName: string, artifact: AnalyzedArtifact) => {
+	const packageName = artifact.package ?? artifactName;
+	const registry = md.link(
+		`https://www.npmjs.com/package/${packageName}/v/${artifact.version}`,
+		`${artifactName} v${artifact.version}`,
+	);
+	const source = md.link(`https://unpkg.com/${packageName}@${artifact.version}${artifact.filePath}`, 'Source');
+	return `${registry} (${source})`;
+};
+
 export const generateBenchmarkTable = (
 	artifactName: string,
 	artifact: AnalyzedArtifact,
@@ -164,17 +173,14 @@ export const generateBenchmarkTable = (
 	[
 		['Artifact', 'Original size', 'Gzip size'],
 		[
-			`${md.link(
-				`https://www.npmjs.com/package/${artifactName}/v/${artifact.version}`,
-				`${artifactName} v${artifact.version}`,
-			)} (${md.link(`https://unpkg.com/${artifactName}@${artifact.version}${artifact.filePath}`, 'Source')})`,
+			getArtifactLinks(artifactName, artifact),
 			md.code(byteSize(artifact.size)),
 			md.code(byteSize(artifact.gzipSize)),
 			'',
 		],
 
 		['Minifier', 'Minified size', 'Minzipped size', 'Time'].map(md.bold),
-		...artifact.minifiedWithScores.map((entry, index) => {
+		...artifact.minifiedWithScores.map((entry) => {
 			const { minifierName, minifier, pareto } = entry;
 			const { result } = minifier;
 
@@ -183,7 +189,7 @@ export const generateBenchmarkTable = (
 				: '';
 
 			const columns = [
-				`${(index + 1).toString()}. ${md.link(
+				`${entry.rank}. ${md.link(
 					getMinifierRelativePath(minifier.minifierPath),
 					minifierName,
 				)}${paretoBadge}`,
@@ -197,7 +203,7 @@ export const generateBenchmarkTable = (
 						`❌ ${timedOut ? 'Timed out' : capitalize(summary)}`,
 						{
 							title: timedOut
-								? 'The whole benchmark process, including validation, exceeded 10 s'
+								? 'Minification exceeded 10 s'
 								: `Failed: ${summary}`,
 						},
 					)

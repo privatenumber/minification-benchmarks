@@ -4,7 +4,7 @@ Each benchmark chart in the README comes in two versions: dark text for GitHub's
 
 ## Decision
 
-[`generateBenchmarks()`](../../packages/data/update-readme/index.ts) writes each chart as two linked images:
+[`generateBenchmarks()`](../../packages/data/update-readme/benchmarks.ts) writes each chart as two linked images:
 
 ```html
 <a href="LIGHT_URL#gh-light-mode-only"><img src="LIGHT_URL"></a>

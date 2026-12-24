@@ -19,6 +19,8 @@ export type Minifier<Result = BenchmarkResultWithRuns> = {
 };
 
 export type Artifact = {
+	package?: string;
+	format?: 'cjs' | 'esm';
 	version: string;
 	filePath: string;
 	size: number;
