@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import type react from 'react';
 import type reactDom from 'react-dom';
 import { defineTest } from '../../utils/define-test.ts';
-import { withDomContainer } from '../../utils/dom.ts';
+import { createDomContainer } from '../../utils/dom.ts';
 
 const localRequire = createRequire(import.meta.url);
 const reactDomPath = localRequire.resolve('react-dom/cjs/react-dom.production.min.js');
@@ -31,85 +31,86 @@ const createReactDom = (reactInstance: typeof react) => {
 };
 
 export default defineTest<typeof react>({
-	run: async (React) => {
+	run: (React) => {
 		const { render, unmountComponentAtNode } = createReactDom(React);
 
-		await withDomContainer((container) => {
-			assert.ok(document.body.contains(container));
+		using dom = createDomContainer();
+		const { container } = dom;
+		assert.ok(document.body.contains(container));
 
-			let memoizedRenderCount = 0;
-			let memoComputations = 0;
-			const capturedSpan: { current: HTMLSpanElement | null } = { current: null };
-			let incrementCount: (() => void) | undefined;
-			let bumpNoise: (() => void) | undefined;
+		let memoizedRenderCount = 0;
+		let memoComputations = 0;
+		const capturedSpan: { current: HTMLSpanElement | null } = { current: null };
+		let incrementCount: (() => void) | undefined;
+		let bumpNoise: (() => void) | undefined;
 
-			const StaticBadge = React.memo(({ label }: { label: string }) => {
-				memoizedRenderCount += 1;
-				return React.createElement('b', null, label);
-			});
+		const StaticBadge = React.memo(({ label }: { label: string }) => {
+			memoizedRenderCount += 1;
+			return React.createElement('b', null, label);
+		});
 
-			const ValueDisplay = React.forwardRef<HTMLSpanElement, { text: string }>(
-				({ text }, ref) => React.createElement('span', { ref }, text),
+		const ValueDisplay = React.forwardRef<HTMLSpanElement, { text: string }>(
+			({ text }, ref) => React.createElement('span', { ref }, text),
+		);
+
+		const App = () => {
+			const [count, setCount] = React.useState(1);
+			const [noise, setNoise] = React.useState(0);
+			const displayRef = React.useRef<HTMLSpanElement>(null);
+
+			incrementCount = () => setCount(previous => previous + 1);
+			bumpNoise = () => setNoise(previous => previous + 1);
+
+			const squared = React.useMemo(() => {
+				memoComputations += 1;
+				return count * count;
+			}, [count]);
+
+			const items = React.Children.map(
+				['a', 'b', 'c'],
+				(item, index) => React.createElement('li', { key: item }, `${index}:${item}`),
 			);
 
-			const App = () => {
-				const [count, setCount] = React.useState(1);
-				const [noise, setNoise] = React.useState(0);
-				const displayRef = React.useRef<HTMLSpanElement>(null);
+			React.useLayoutEffect(() => {
+				capturedSpan.current = displayRef.current;
+			});
 
-				incrementCount = () => setCount(previous => previous + 1);
-				bumpNoise = () => setNoise(previous => previous + 1);
+			return React.createElement(
+				React.Fragment,
+				null,
+				React.createElement(ValueDisplay, {
+					ref: displayRef,
+					text: `${count}^2=${squared} (${noise})`,
+				}),
+				React.createElement(StaticBadge, { label: 'fixed' }),
+				React.createElement('ul', { 'data-count': React.Children.count(items) }, items),
+			);
+		};
 
-				const squared = React.useMemo(() => {
-					memoComputations += 1;
-					return count * count;
-				}, [count]);
-
-				const items = React.Children.map(
-					['a', 'b', 'c'],
-					(item, index) => React.createElement('li', { key: item }, `${index}:${item}`),
-				);
-
-				React.useLayoutEffect(() => {
-					capturedSpan.current = displayRef.current;
-				});
-
-				return React.createElement(
-					React.Fragment,
-					null,
-					React.createElement(ValueDisplay, {
-						ref: displayRef,
-						text: `${count}^2=${squared} (${noise})`,
-					}),
-					React.createElement(StaticBadge, { label: 'fixed' }),
-					React.createElement('ul', { 'data-count': React.Children.count(items) }, items),
-				);
-			};
-
-			try {
-				render(React.createElement(App), container);
-				assert.strictEqual(
-					container.innerHTML,
-					'<span>1^2=1 (0)</span><b>fixed</b><ul data-count="3"><li>0:a</li><li>1:b</li><li>2:c</li></ul>',
-				);
-				assert.ok(capturedSpan.current);
-				assert.strictEqual(capturedSpan.current.tagName, 'SPAN');
-				assert.strictEqual(capturedSpan.current.textContent, '1^2=1 (0)');
-				assert.strictEqual(memoizedRenderCount, 1);
-				assert.strictEqual(memoComputations, 1);
-
-				bumpNoise?.();
-				assert.strictEqual(capturedSpan.current.textContent, '1^2=1 (1)');
-				assert.strictEqual(memoizedRenderCount, 1);
-				assert.strictEqual(memoComputations, 1);
-
-				incrementCount?.();
-				assert.strictEqual(capturedSpan.current.textContent, '2^2=4 (1)');
-				assert.strictEqual(memoizedRenderCount, 1);
-				assert.strictEqual(memoComputations, 2);
-			} finally {
-				unmountComponentAtNode(container);
-			}
+		using cleanup = new DisposableStack();
+		cleanup.defer(() => {
+			unmountComponentAtNode(container);
 		});
+
+		render(React.createElement(App), container);
+		assert.strictEqual(
+			container.innerHTML,
+			'<span>1^2=1 (0)</span><b>fixed</b><ul data-count="3"><li>0:a</li><li>1:b</li><li>2:c</li></ul>',
+		);
+		assert.ok(capturedSpan.current);
+		assert.strictEqual(capturedSpan.current.tagName, 'SPAN');
+		assert.strictEqual(capturedSpan.current.textContent, '1^2=1 (0)');
+		assert.strictEqual(memoizedRenderCount, 1);
+		assert.strictEqual(memoComputations, 1);
+
+		bumpNoise?.();
+		assert.strictEqual(capturedSpan.current.textContent, '1^2=1 (1)');
+		assert.strictEqual(memoizedRenderCount, 1);
+		assert.strictEqual(memoComputations, 1);
+
+		incrementCount?.();
+		assert.strictEqual(capturedSpan.current.textContent, '2^2=4 (1)');
+		assert.strictEqual(memoizedRenderCount, 1);
+		assert.strictEqual(memoComputations, 2);
 	},
 });

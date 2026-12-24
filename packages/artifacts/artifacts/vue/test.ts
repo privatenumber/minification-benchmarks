@@ -33,66 +33,66 @@ export default defineTest<VueConstructor>({
 		const watchedCounts: Array<[number, number]> = [];
 		const selectedLabels: string[] = [];
 
-		const viewModel = new Vue({
-			el: '#app',
-			components: {
-				ItemRow,
-			},
-			data: () => ({
-				count: 2,
-				visible: true,
-				items: ['alpha', 'beta'],
-			}),
-			computed: {
-				doubled(): number {
-					return (this as unknown as AppViewModel).count * 2;
+		using cleanup = new DisposableStack();
+		const viewModel = cleanup.adopt(
+			new Vue({
+				el: '#app',
+				components: {
+					ItemRow,
 				},
-				upperItems(): string[] {
-					return (this as unknown as AppViewModel).items.map(item => item.toUpperCase());
+				data: () => ({
+					count: 2,
+					visible: true,
+					items: ['alpha', 'beta'],
+				}),
+				computed: {
+					doubled(): number {
+						return (this as unknown as AppViewModel).count * 2;
+					},
+					upperItems(): string[] {
+						return (this as unknown as AppViewModel).items.map(item => item.toUpperCase());
+					},
 				},
-			},
-			watch: {
-				count(next: number, previous: number) {
-					watchedCounts.push([previous, next]);
+				watch: {
+					count(next: number, previous: number) {
+						watchedCounts.push([previous, next]);
+					},
 				},
-			},
-			methods: {
-				onSelect(label: string) {
-					selectedLabels.push(label);
+				methods: {
+					onSelect(label: string) {
+						selectedLabels.push(label);
+					},
 				},
-			},
-			template: '<div><span class="total">{{ doubled }}</span><ul v-if="visible"><item-row v-for="label in upperItems" :key="label" :label="label" @select="onSelect" /></ul><p v-else>hidden</p></div>',
-		}) as unknown as AppViewModel;
+				template: '<div><span class="total">{{ doubled }}</span><ul v-if="visible"><item-row v-for="label in upperItems" :key="label" :label="label" @select="onSelect" /></ul><p v-else>hidden</p></div>',
+			}) as unknown as AppViewModel,
+			instance => instance.$destroy(),
+		);
 
-		try {
-			assert.strictEqual(
-				viewModel.$el.innerHTML,
-				'<span class="total">4</span><ul><li>ALPHA</li><li>BETA</li></ul>',
-			);
+		assert.strictEqual(
+			viewModel.$el.innerHTML,
+			'<span class="total">4</span><ul><li>ALPHA</li><li>BETA</li></ul>',
+		);
 
-			const firstItem = viewModel.$el.querySelector('li');
-			assert.ok(firstItem);
-			firstItem.click();
-			assert.deepStrictEqual(selectedLabels, ['ALPHA']);
+		const firstItem = viewModel.$el.querySelector('li');
+		assert.ok(firstItem);
+		firstItem.click();
+		assert.deepStrictEqual(selectedLabels, ['ALPHA']);
 
-			viewModel.count = 5;
-			viewModel.items.push('gamma');
-			await viewModel.$nextTick();
+		viewModel.count = 5;
+		viewModel.items.push('gamma');
+		await viewModel.$nextTick();
 
-			assert.strictEqual(
-				viewModel.$el.innerHTML,
-				'<span class="total">10</span><ul><li>ALPHA</li><li>BETA</li><li>GAMMA</li></ul>',
-			);
-			assert.deepStrictEqual(watchedCounts, [[2, 5]]);
+		assert.strictEqual(
+			viewModel.$el.innerHTML,
+			'<span class="total">10</span><ul><li>ALPHA</li><li>BETA</li><li>GAMMA</li></ul>',
+		);
+		assert.deepStrictEqual(watchedCounts, [[2, 5]]);
 
-			viewModel.visible = false;
-			await viewModel.$nextTick();
-			assert.strictEqual(
-				viewModel.$el.innerHTML,
-				'<span class="total">10</span><p>hidden</p>',
-			);
-		} finally {
-			viewModel.$destroy();
-		}
+		viewModel.visible = false;
+		await viewModel.$nextTick();
+		assert.strictEqual(
+			viewModel.$el.innerHTML,
+			'<span class="total">10</span><p>hidden</p>',
+		);
 	},
 });

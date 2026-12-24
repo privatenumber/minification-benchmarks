@@ -37,25 +37,26 @@ export default defineTest<typeof antd>({
 			createElement(Typography.Text, { strong: true }, 'Status'),
 		);
 
-		try {
-			render(createElement(App), container);
-
-			assert.ok(container.querySelector('.ant-space'));
-			assert.strictEqual(textOf(container, 'button.ant-btn-primary'), 'Save');
-			assert.strictEqual(textOf(container, '.ant-tag-blue'), 'v4');
-			assert.strictEqual(textOf(container, '.ant-alert-success .ant-alert-message'), 'Saved');
-			assert.strictEqual(
-				textOf(container, '.ant-alert-success .ant-alert-description'),
-				'All changes persisted',
-			);
-			assert.strictEqual(textOf(container, '.ant-badge .inbox-label'), 'Inbox');
-			assert.strictEqual(
-				container.querySelector('.ant-badge .ant-badge-count')?.getAttribute('title'),
-				'5',
-			);
-			assert.strictEqual(textOf(container, 'span.ant-typography strong'), 'Status');
-		} finally {
+		using cleanup = new DisposableStack();
+		cleanup.defer(() => {
 			unmountComponentAtNode(container);
-		}
+		});
+
+		render(createElement(App), container);
+
+		assert.ok(container.querySelector('.ant-space'));
+		assert.strictEqual(textOf(container, 'button.ant-btn-primary'), 'Save');
+		assert.strictEqual(textOf(container, '.ant-tag-blue'), 'v4');
+		assert.strictEqual(textOf(container, '.ant-alert-success .ant-alert-message'), 'Saved');
+		assert.strictEqual(
+			textOf(container, '.ant-alert-success .ant-alert-description'),
+			'All changes persisted',
+		);
+		assert.strictEqual(textOf(container, '.ant-badge .inbox-label'), 'Inbox');
+		assert.strictEqual(
+			container.querySelector('.ant-badge .ant-badge-count')?.getAttribute('title'),
+			'5',
+		);
+		assert.strictEqual(textOf(container, 'span.ant-typography strong'), 'Status');
 	},
 });

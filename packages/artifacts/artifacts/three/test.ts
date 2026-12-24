@@ -38,23 +38,20 @@ export default defineTest<typeof three>({
 		assertClose(transformed.y, 22);
 		assertClose(transformed.z, 30);
 
-		const geometry = new BufferGeometry();
-		try {
-			geometry.setAttribute(
-				'position',
-				new BufferAttribute(new Float32Array([0, 0, 0, 2, 4, 6, -1, 3, 2]), 3),
-			);
-			geometry.computeBoundingBox();
-			assert.ok(geometry.boundingBox);
+		using cleanup = new DisposableStack();
+		const geometry = cleanup.adopt(new BufferGeometry(), resource => resource.dispose());
+		geometry.setAttribute(
+			'position',
+			new BufferAttribute(new Float32Array([0, 0, 0, 2, 4, 6, -1, 3, 2]), 3),
+		);
+		geometry.computeBoundingBox();
+		assert.ok(geometry.boundingBox);
 
-			const box = new Box3().copy(geometry.boundingBox);
-			assert.deepStrictEqual(box.min.toArray(), [-1, 0, 0]);
-			assert.deepStrictEqual(box.max.toArray(), [2, 4, 6]);
-			assert.deepStrictEqual(box.getSize(new Vector3()).toArray(), [3, 4, 6]);
-			assert.strictEqual(box.containsPoint(new Vector3(0, 2, 3)), true);
-			assert.strictEqual(box.containsPoint(new Vector3(5, 2, 3)), false);
-		} finally {
-			geometry.dispose();
-		}
+		const box = new Box3().copy(geometry.boundingBox);
+		assert.deepStrictEqual(box.min.toArray(), [-1, 0, 0]);
+		assert.deepStrictEqual(box.max.toArray(), [2, 4, 6]);
+		assert.deepStrictEqual(box.getSize(new Vector3()).toArray(), [3, 4, 6]);
+		assert.strictEqual(box.containsPoint(new Vector3(0, 2, 3)), true);
+		assert.strictEqual(box.containsPoint(new Vector3(5, 2, 3)), false);
 	},
 });

@@ -2,9 +2,7 @@ import jsdom from 'jsdom-global';
 
 let domWindow: typeof globalThis.window | undefined;
 
-export const withDomContainer = async (
-	run: (container: HTMLDivElement) => void | Promise<void>,
-) => {
+export const createDomContainer = () => {
 	// React 17's scheduler keeps Node alive with a MessagePort if it sees window at import time.
 	const originalWindow = globalThis.window;
 	if (domWindow) {
@@ -17,10 +15,12 @@ export const withDomContainer = async (
 	document.body.innerHTML = '';
 	const container = document.createElement('div');
 	document.body.append(container);
-	try {
-		await run(container);
-	} finally {
-		document.body.innerHTML = '';
-		globalThis.window = originalWindow;
-	}
+
+	return {
+		container,
+		[Symbol.dispose]: () => {
+			document.body.innerHTML = '';
+			globalThis.window = originalWindow;
+		},
+	};
 };

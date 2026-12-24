@@ -46,36 +46,37 @@ export default defineTest<typeof victory>({
 			}),
 		);
 
-		try {
-			render(chartElement, container);
-
-			assert.ok(container.querySelector('.VictoryContainer'));
-
-			const svg = container.querySelector('svg[role="img"]');
-			assert.ok(svg);
-			assert.strictEqual(svg.getAttribute('viewBox'), '0 0 400 300');
-
-			const axisLines = svg.querySelectorAll('line');
-			assert.strictEqual(axisLines.length, 2);
-
-			const pathDescriptions = Array.from(svg.querySelectorAll('path'))
-				.map(pathElement => pathElement.getAttribute('d') ?? '');
-				// 3 bar paths + 1 polyline path
-			assert.strictEqual(pathDescriptions.length, 4);
-			for (const description of pathDescriptions) {
-				assert.match(description, /^M\s*-?\d/);
-			}
-
-			const linePath = pathDescriptions.at(-1)!;
-			assert.match(linePath, /^M[\d.,-]+L[\d.,-]+L[\d.,-]+$/);
-
-			const tickLabels = new Set(
-				Array.from(svg.querySelectorAll('text')).map(textElement => textElement.textContent),
-			);
-			assert.ok(tickLabels.has('1.0'));
-			assert.ok(tickLabels.has('7.0'));
-		} finally {
+		using cleanup = new DisposableStack();
+		cleanup.defer(() => {
 			unmountComponentAtNode(container);
+		});
+
+		render(chartElement, container);
+
+		assert.ok(container.querySelector('.VictoryContainer'));
+
+		const svg = container.querySelector('svg[role="img"]');
+		assert.ok(svg);
+		assert.strictEqual(svg.getAttribute('viewBox'), '0 0 400 300');
+
+		const axisLines = svg.querySelectorAll('line');
+		assert.strictEqual(axisLines.length, 2);
+
+		const pathDescriptions = Array.from(svg.querySelectorAll('path'))
+			.map(pathElement => pathElement.getAttribute('d') ?? '');
+		// 3 bar paths + 1 polyline path
+		assert.strictEqual(pathDescriptions.length, 4);
+		for (const description of pathDescriptions) {
+			assert.match(description, /^M\s*-?\d/);
 		}
+
+		const linePath = pathDescriptions.at(-1)!;
+		assert.match(linePath, /^M[\d.,-]+L[\d.,-]+L[\d.,-]+$/);
+
+		const tickLabels = new Set(
+			Array.from(svg.querySelectorAll('text')).map(textElement => textElement.textContent),
+		);
+		assert.ok(tickLabels.has('1.0'));
+		assert.ok(tickLabels.has('7.0'));
 	},
 });

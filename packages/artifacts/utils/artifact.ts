@@ -6,7 +6,7 @@ import { readPackageUp, type NormalizedPackageJson } from 'read-pkg-up';
 import { getSize, getGzipSize } from '@minification-benchmarks/utils/get-size.ts';
 import { unpreserveComments } from './unpreserve-comments.ts';
 import type { Test } from './define-test.ts';
-import { withDomContainer } from './dom.ts';
+import { createDomContainer } from './dom.ts';
 import { requireString } from './require-string.ts';
 import { blockConsole } from './block-console.ts';
 
@@ -106,16 +106,13 @@ export class Artifact {
 		assert.ok(this.loadTest, `No test for ${this.meta.package}`);
 		const test = await this.loadTest();
 
-		const privateConsole = blockConsole();
-		try {
-			if ('runWithDom' in test) {
-				// Bundles such as jQuery and Vue detect the browser while loading.
-				await withDomContainer(container => test.runWithDom(requireString(code), container));
-			} else {
-				await test.run(requireString(code));
-			}
-		} finally {
-			privateConsole.restore();
+		using _console = blockConsole();
+		if ('runWithDom' in test) {
+			// Bundles such as jQuery and Vue detect the browser while loading.
+			using dom = createDomContainer();
+			await test.runWithDom(requireString(code), dom.container);
+		} else {
+			await test.run(requireString(code));
 		}
 	}
 }

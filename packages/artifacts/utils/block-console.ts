@@ -29,7 +29,7 @@ export const blockConsole = () => {
 	};
 
 	return {
-		restore,
+		[Symbol.dispose]: restore,
 		...originals,
 	};
 };

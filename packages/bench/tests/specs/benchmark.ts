@@ -23,51 +23,52 @@ test('cache requires the current Node version and a successful result', async ()
 	const artifact = await loadArtifact('react');
 	const minifier = await getMinifier('esbuild');
 	const original = data[artifact.name];
-	try {
-		data[artifact.name] = {
-			version: artifact.packageJson.version!,
-			filePath: artifact.filePath,
-			size: artifact.size,
-			gzipSize: artifact.gzipSize,
-			minified: {
-				[minifier.name]: {
-					minifierPath: minifier.minifierPath!,
-					version: minifier.meta.version,
-					configHash: minifier.configHash!,
-					node: process.version,
-					result: { error: { message: 'protocol failure' } },
-				},
-			},
-		};
-		const cached = data[artifact.name].minified[minifier.name];
-		expect(hasResults(artifact, minifier, 'default')).toBe(false);
-		cached.result = { error: { message: 'timeout' } };
-		expect(hasResults(artifact, minifier, 'default')).toBe(false);
-		cached.result = {
-			error: {
-				message: 'failed',
-				stage: 'minification',
-			},
-		};
-		expect(hasResults(artifact, minifier, 'default')).toBe(false);
-		cached.result = {
-			data: {
-				...successResult.data,
-				runs: 2,
-			},
-		};
-		expect(hasResults(artifact, minifier, 'default')).toBe(true);
-		cached.node = 'v0.0.0';
-		expect(hasResults(artifact, minifier, 'default')).toBe(false);
-		cached.node = undefined as unknown as string;
-		expect(hasResults(artifact, minifier, 'default')).toBe(false);
-	} finally {
+	using cleanup = new DisposableStack();
+	cleanup.defer(() => {
 		if (original) {
 			data[artifact.name] = original;
 		} else {
 			delete data[artifact.name];
 		}
-	}
+	});
+
+	data[artifact.name] = {
+		version: artifact.packageJson.version!,
+		filePath: artifact.filePath,
+		size: artifact.size,
+		gzipSize: artifact.gzipSize,
+		minified: {
+			[minifier.name]: {
+				minifierPath: minifier.minifierPath!,
+				version: minifier.meta.version,
+				configHash: minifier.configHash!,
+				node: process.version,
+				result: { error: { message: 'protocol failure' } },
+			},
+		},
+	};
+	const cached = data[artifact.name].minified[minifier.name];
+	expect(hasResults(artifact, minifier, 'default')).toBe(false);
+	cached.result = { error: { message: 'timeout' } };
+	expect(hasResults(artifact, minifier, 'default')).toBe(false);
+	cached.result = {
+		error: {
+			message: 'failed',
+			stage: 'minification',
+		},
+	};
+	expect(hasResults(artifact, minifier, 'default')).toBe(false);
+	cached.result = {
+		data: {
+			...successResult.data,
+			runs: 2,
+		},
+	};
+	expect(hasResults(artifact, minifier, 'default')).toBe(true);
+	cached.node = 'v0.0.0';
+	expect(hasResults(artifact, minifier, 'default')).toBe(false);
+	cached.node = undefined as unknown as string;
+	expect(hasResults(artifact, minifier, 'default')).toBe(false);
 }, 5000);
 
 test('validates an empty string rather than substituting original code', async () => {
@@ -242,14 +243,8 @@ test('cleans up descendants after the group leader exits', async () => {
 	await using fixture = await createFixture();
 	const started = fixture.getPath('started');
 	let pid: number | undefined;
-	try {
-		const parent = `const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio:'ignore'}); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); console.error(JSON.stringify({error:{message:'failed'}})); process.exit(1)`;
-		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 2000);
-		pid = Number(await fixture.readFile('started', 'utf8'));
-		expect(result).toStrictEqual({ error: { message: 'failed' } });
-		await delay(100);
-		assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
-	} finally {
+	await using cleanup = new AsyncDisposableStack();
+	cleanup.defer(async () => {
 		pid ??= Number(await fixture.readFile('started', 'utf8').catch(() => '0'));
 		if (pid) {
 			try {
@@ -258,22 +253,22 @@ test('cleans up descendants after the group leader exits', async () => {
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-	}
+	});
+
+	const parent = `const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio:'ignore'}); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); console.error(JSON.stringify({error:{message:'failed'}})); process.exit(1)`;
+	const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 2000);
+	pid = Number(await fixture.readFile('started', 'utf8'));
+	expect(result).toStrictEqual({ error: { message: 'failed' } });
+	await delay(100);
+	assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
 }, 5000);
 
 test('timeout does not wait for escaped descendants holding output pipes', async () => {
 	await using fixture = await createFixture();
 	const started = fixture.getPath('started');
 	let pid: number | undefined;
-	try {
-		const grandchild = 'setInterval(() => {}, 1000)';
-		const parent = `const child = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { detached: true, stdio: ['ignore', 1, 2] }); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); setInterval(() => {}, 1000)`;
-		const start = Date.now();
-		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
-		pid = Number(await fixture.readFile('started', 'utf8'));
-		expect(result).toStrictEqual({ error: { message: 'timeout' } });
-		expect(Date.now() - start).toBeLessThan(2000);
-	} finally {
+	await using cleanup = new AsyncDisposableStack();
+	cleanup.defer(async () => {
 		pid ??= Number(await fixture.readFile('started', 'utf8').catch(() => '0'));
 		if (pid) {
 			try {
@@ -282,22 +277,23 @@ test('timeout does not wait for escaped descendants holding output pipes', async
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-	}
+	});
+
+	const grandchild = 'setInterval(() => {}, 1000)';
+	const parent = `const child = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { detached: true, stdio: ['ignore', 1, 2] }); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); setInterval(() => {}, 1000)`;
+	const start = Date.now();
+	const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
+	pid = Number(await fixture.readFile('started', 'utf8'));
+	expect(result).toStrictEqual({ error: { message: 'timeout' } });
+	expect(Date.now() - start).toBeLessThan(2000);
 }, 5000);
 
 test('timeout kills descendant processes', async () => {
 	await using fixture = await createFixture();
 	const started = fixture.getPath('started');
 	let pid: number | undefined;
-	try {
-		const grandchild = `require('fs').writeFileSync(${JSON.stringify(started)}, String(process.pid)); setInterval(() => {}, 1000)`;
-		const parent = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
-		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
-		expect(result).toStrictEqual({ error: { message: 'timeout' } });
-		pid = Number(await fixture.readFile('started', 'utf8'));
-		await delay(100);
-		assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
-	} finally {
+	using cleanup = new DisposableStack();
+	cleanup.defer(() => {
 		if (pid) {
 			try {
 				process.kill(pid, 'SIGKILL');
@@ -305,7 +301,15 @@ test('timeout kills descendant processes', async () => {
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-	}
+	});
+
+	const grandchild = `require('fs').writeFileSync(${JSON.stringify(started)}, String(process.pid)); setInterval(() => {}, 1000)`;
+	const parent = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
+	const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
+	expect(result).toStrictEqual({ error: { message: 'timeout' } });
+	pid = Number(await fixture.readFile('started', 'utf8'));
+	await delay(100);
+	assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
 }, 5000);
 
 test('parses stderr when a benchmark process fails', async ({ signal }) => {
