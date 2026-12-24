@@ -148,6 +148,9 @@ importers:
       '@types/byte-size':
         specifier: ^8.1.0
         version: 8.1.2
+      fs-fixture:
+        specifier: ^2.16.2
+        version: 2.16.2
       manten:
         specifier: ^2.0.2
         version: 2.0.2
