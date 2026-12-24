@@ -43,6 +43,33 @@ test('unpreserves @license and @preserve tags in block, JSDoc, and line comments
 	expect(result).toContain('// preserve inline');
 });
 
+test('neutralizes @cc_on anywhere in comments but not in literals', () => {
+	const literals = [
+		'const text = "/* @cc_on */ // @CC_ON";',
+		'const template = `/*@cc_on*/`;',
+		'const pattern = /[//!@cc_on]/gi;',
+	].join('\n');
+
+	expect(unpreserveComments([
+		'/*@cc_on @*/',
+		'/** prefix@CC_ONsuffix and @Cc_On */',
+		'// @cc_on',
+		literals,
+	].join('\n'))).toBe([
+		'/* cc_on @*/',
+		'/** prefixCC_ONsuffix and Cc_On */',
+		'// cc_on',
+		literals,
+	].join('\n'));
+});
+
+test('preserves regex literals after a line break following return, throw or a block', () => {
+	for (const prefix of ['return', 'throw', 'if (flag) {}']) {
+		const code = `function f() { ${prefix}\n/foo[//!@cc_on]/g.test(value); }`;
+		expect(unpreserveComments(`${code} /*! strip */`)).toBe(`${code} /* strip */`);
+	}
+});
+
 test('neutralizes /*@ while preserving pure annotations for AST minifiers', () => {
 	const code = '/*@internal*/ var a = /*@__PURE__*/create(); /*!@combo*/ /*@preserve keep*/';
 	expect(unpreserveComments(code)).toBe(
