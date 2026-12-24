@@ -12,7 +12,7 @@
 		"prepare": "skills-npm --yes --agents '*'",
 		"bench": "node packages/bench/benchmark/cli.ts",
 		"bench-all": "node packages/bench/benchmark-all/cli.ts",
-		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts",
+		"test": "node packages/bench/tests/index.ts && node packages/minifiers/tests/index.ts && node packages/artifacts/tests/index.ts",
 		"update-readme": "node --env-file-if-exists=.env packages/data/update-readme/index.ts",
 		"audit-ai": "node --env-file-if-exists=.env packages/data/scripts/audit-ai-analysis.ts",
 		"lint": "lintroll --cache . --ignore-pattern ./packages/data/data/data.json",
@@ -23,7 +23,7 @@
 		"@minification-benchmarks/minifiers": "workspace:*",
 		"@minification-benchmarks/utils": "workspace:*",
 		"@total-typescript/ts-reset": "^0.5.1",
-		"@types/node": "^20.19.25",
+		"@types/node": "^26.6.12",
 		"lintroll": "^1.25.0",
 		"skills-npm": "^1.2.0",
 		"typescript": "^5.9.3"

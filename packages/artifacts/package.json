@@ -15,6 +15,7 @@
 		"lodash": "4.17.21",
 		"memfs": "^3.4.13",
 		"moment": "2.29.1",
+		"oxc-parser": "^0.164.0",
 		"react": "17.0.2",
 		"react-dom": "^17.0.2",
 		"read-pkg-up": "^9.1.0",
@@ -30,6 +31,8 @@
 		"@types/jsdom-global": "^3.0.3",
 		"@types/lodash": "^4.14.202",
 		"@types/react": "^17.0.38",
-		"@types/react-dom": "^17.0.11"
+		"@types/react-dom": "^17.0.11",
+		"fs-fixture": "^2.16.2",
+		"manten": "^2.0.2"
 	}
 }
