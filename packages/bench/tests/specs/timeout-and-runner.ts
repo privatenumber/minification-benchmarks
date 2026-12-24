@@ -2,10 +2,9 @@ import fs from 'node:fs/promises';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import os from 'node:os';
-import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from 'manten';
+import { createFixture } from 'fs-fixture';
 import {
 	runMinifierWorker,
 	runSingleBenchmark,
@@ -71,16 +70,8 @@ test('cold benchmarks skip warmup by default and omit subprocess RSS', async () 
 });
 
 test('minifier timeout kills blocking minifiers and descendants without charging startup time', async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'bench-timeout-isolation-'));
-	const descendantPidFile = path.join(directory, 'descendant.pid');
-	let descendantPid: number | undefined;
-
-	try {
-		// 1. Startup takes longer than the minifier timeout, but finishes before 'ready'.
-		const slowStartupWorker = path.join(directory, 'slow-startup.mjs');
-		await fs.writeFile(
-			slowStartupWorker,
-			`
+	await using fixture = await createFixture({
+		'slow-startup.mjs': `
 			import { setTimeout as sleep } from 'node:timers/promises';
 			await sleep(600);
 			process.once('message', (message) => {
@@ -89,15 +80,30 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 				process.send({ type: 'done', time: 5, minifiedBytes: 12, outputHash: 'abc123', maxRSS: 1024 });
 			});
 			process.send({ type: 'ready' });
-			`,
-		);
+		`,
+		'blocking-worker.mjs': ({ getPath }) => `
+			import fs from 'node:fs';
+			import { spawn } from 'node:child_process';
+			const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+			fs.writeFileSync(${JSON.stringify(getPath('descendant.pid'))}, String(child.pid));
+			process.on('message', (message) => {
+				if (message?.type !== 'start') return;
+				const deadline = Date.now() + 5000;
+				while (Date.now() < deadline) {}
+			});
+			process.send({ type: 'ready' });
+		`,
+	});
+	let descendantPid: number | undefined;
 
+	try {
+		// 1. Startup takes longer than the minifier timeout, but finishes before 'ready'.
 		const startupResult = await runMinifierWorker({
 			artifact: 'react',
 			minifier: 'esbuild',
 			minifierTimeout: 400,
 			startupTimeout: 5000,
-			workerPath: slowStartupWorker,
+			workerPath: fixture.getPath('slow-startup.mjs'),
 			workerArgs: [],
 		});
 		expect('error' in startupResult).toBe(false);
@@ -107,30 +113,13 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 		}
 
 		// 2. Synchronous blocking hang AFTER 'start' hits minifierTimeout and SIGKILLs descendants
-		const blockingWorker = path.join(directory, 'blocking-worker.mjs');
-		await fs.writeFile(
-			blockingWorker,
-			`
-			import fs from 'node:fs';
-			import { spawn } from 'node:child_process';
-			const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-			fs.writeFileSync(${JSON.stringify(descendantPidFile)}, String(child.pid));
-			process.on('message', (message) => {
-				if (message?.type !== 'start') return;
-				const deadline = Date.now() + 5000;
-				while (Date.now() < deadline) {}
-			});
-			process.send({ type: 'ready' });
-			`,
-		);
-
 		const started = Date.now();
 		const timeoutResult = await runMinifierWorker({
 			artifact: 'react',
 			minifier: 'esbuild',
 			minifierTimeout: 250,
 			startupTimeout: 5000,
-			workerPath: blockingWorker,
+			workerPath: fixture.getPath('blocking-worker.mjs'),
 			workerArgs: [],
 		});
 		const elapsed = Date.now() - started;
@@ -138,7 +127,7 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 		expect(timeoutResult).toStrictEqual({ error: { message: 'timeout' } });
 		expect(elapsed).toBeLessThan(2000);
 
-		descendantPid = Number(await fs.readFile(descendantPidFile, 'utf8'));
+		descendantPid = Number(await fixture.readFile('descendant.pid', 'utf8'));
 		await delay(100);
 		assert.throws(() => process.kill(descendantPid!, 0), { code: 'ESRCH' });
 	} finally {
@@ -149,21 +138,12 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 				// Already terminated.
 			}
 		}
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
 	}
 }, 10_000);
 
 test('slow validation outside minifier does not trigger minifier timeout', async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'bench-validation-isolation-'));
-
-	try {
-		const fastMinifyWorker = path.join(directory, 'fast-minify.mjs');
-		await fs.writeFile(
-			fastMinifyWorker,
-			`
+	await using fixture = await createFixture({
+		'fast-minify.mjs': `
 			import fs from 'node:fs';
 			const outputIndex = process.argv.indexOf('--output');
 			const outputPath = outputIndex === -1 ? undefined : process.argv[outputIndex + 1];
@@ -177,43 +157,32 @@ test('slow validation outside minifier does not trigger minifier timeout', async
 				process.send({ type: 'done', time: 4, minifiedBytes: Buffer.byteLength(code), outputHash: 'deadbeef', maxRSS: 2048 });
 			});
 			process.send({ type: 'ready' });
-			`,
-		);
-
-		const slowValidateWorker = path.join(directory, 'slow-validate.mjs');
-		await fs.writeFile(
-			slowValidateWorker,
-			`
+		`,
+		'slow-validate.mjs': `
 			import { setTimeout as sleep } from 'node:timers/promises';
 			await sleep(500);
 			process.exit(0);
-			`,
-		);
+		`,
+	});
 
-		// minifierTimeout (200ms) is much shorter than validation (500ms), yet succeeds
-		const result = await runSingleBenchmark({
-			artifact: 'react',
-			minifier: 'esbuild',
-			skipPreValidation: true,
-			minifierTimeout: 200,
-			validationTimeout: 5000,
-			minifyWorkerPath: fastMinifyWorker,
-			validateWorkerPath: slowValidateWorker,
-			validateWorkerArgs: [],
-		});
+	// minifierTimeout (200ms) is much shorter than validation (500ms), yet succeeds
+	const result = await runSingleBenchmark({
+		artifact: 'react',
+		minifier: 'esbuild',
+		skipPreValidation: true,
+		minifierTimeout: 200,
+		validationTimeout: 5000,
+		minifyWorkerPath: fixture.getPath('fast-minify.mjs'),
+		validateWorkerPath: fixture.getPath('slow-validate.mjs'),
+		validateWorkerArgs: [],
+	});
 
-		expect('error' in result).toBe(false);
-		if (!('error' in result)) {
-			expect(result.data.time).toBe(4);
-			expect(result.data.minifiedBytes).toBe(18);
-			expect(result.data.brotliBytes).toBeGreaterThan(0);
-			expect(result.data.zstdBytes).toBeGreaterThan(0);
-		}
-	} finally {
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
+	expect('error' in result).toBe(false);
+	if (!('error' in result)) {
+		expect(result.data.time).toBe(4);
+		expect(result.data.minifiedBytes).toBe(18);
+		expect(result.data.brotliBytes).toBeGreaterThan(0);
+		expect(result.data.zstdBytes).toBeGreaterThan(0);
 	}
 }, 10_000);
 
