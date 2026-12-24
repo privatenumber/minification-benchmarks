@@ -1,4 +1,5 @@
-const preservedTagPattern = /(^|[^\w$])@(license|preserve)\b/gi;
+// Terser and UglifyJS match @cc_on even when it is part of a larger word.
+const preservedTagPattern = /@(?=cc_on)|(?<![\w$])@(?=(?:license|preserve)\b)/gi;
 const blockLeadingBangPattern = /^(\**)!+/;
 const lineLeadingBangPattern = /^\/\/!+/;
 
@@ -94,7 +95,7 @@ const isIdentifierPart = (char: string | undefined) => (
 const unpreserveLineComment = (comment: string) => (
 	comment
 		.replace(lineLeadingBangPattern, '//')
-		.replaceAll(preservedTagPattern, '$1$2')
+		.replaceAll(preservedTagPattern, '')
 );
 
 const unpreserveBlockComment = (comment: string) => {
@@ -110,7 +111,7 @@ const unpreserveBlockComment = (comment: string) => {
 		body = ` ${body}`;
 	}
 
-	body = body.replaceAll(preservedTagPattern, '$1$2');
+	body = body.replaceAll(preservedTagPattern, '');
 
 	return `/*${body}*/`;
 };
