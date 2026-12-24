@@ -111,6 +111,9 @@ importers:
       '@types/react-dom':
         specifier: ^17.0.11
         version: 17.0.26(@types/react@17.0.88)
+      fs-fixture:
+        specifier: ^2.16.2
+        version: 2.16.2
       manten:
         specifier: ^2.0.2
         version: 2.0.2
