@@ -1,0 +1,27 @@
+{
+	"name": "@minification-benchmarks/site",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build-data": "node scripts/build-data.ts",
+		"predev": "node scripts/build-data.ts",
+		"dev": "vite",
+		"prebuild": "node scripts/build-data.ts",
+		"build": "vite build",
+		"preview": "vite preview",
+		"type-check": "vue-tsc --noEmit",
+		"test": "node tests/index.ts"
+	},
+	"dependencies": {
+		"@minification-benchmarks/data": "workspace:*",
+		"vue": "^3.5.48"
+	},
+	"devDependencies": {
+		"@tailwindcss/vite": "^4.3.5",
+		"@vitejs/plugin-vue": "^6.1.2",
+		"manten": "^2.0.2",
+		"tailwindcss": "^4.3.5",
+		"vite": "^8.4.5",
+		"vue-tsc": "^3.4.4"
+	}
+}
