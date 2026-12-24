@@ -1,24 +1,82 @@
-import assert from 'assert';
-import jsdom from 'jsdom-global';
+import assert from 'node:assert/strict';
 import { createElement } from 'react';
-import { render } from 'react-dom';
+import { render, unmountComponentAtNode } from 'react-dom';
 import type victory from 'victory';
 import { defineTest } from '../../utils/define-test.ts';
 
-jsdom(undefined, {
-	pretendToBeVisual: true,
-});
-
-const snapshot = '<div style="height: 100%; width: 100%; user-select: none; pointer-events: none; position: relative;" class="VictoryContainer"><svg width="450" height="300" role="img" viewBox="0 0 450 300" style="pointer-events: all; width: 100%; height: 100%;"><g role="presentation"><line vector-effect="non-scaling-stroke" style="stroke: #252525; fill: transparent; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round;" role="presentation" shape-rendering="auto" x1="50" x2="400" y1="250" y2="250"></line><g role="presentation"><text direction="inherit" dx="0" x="120" y="272.97" id="chart-axis-0-tickLabels-0"><tspan x="120" dx="0" dy="0" text-anchor="middle" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.2</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="190" y="272.97" id="chart-axis-0-tickLabels-1"><tspan x="190" dx="0" dy="0" text-anchor="middle" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.4</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="260" y="272.97" id="chart-axis-0-tickLabels-2"><tspan x="260" dx="0" dy="0" text-anchor="middle" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.6</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="330" y="272.97" id="chart-axis-0-tickLabels-3"><tspan x="330" dx="0" dy="0" text-anchor="middle" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.8</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="400" y="272.97" id="chart-axis-0-tickLabels-4"><tspan x="400" dx="0" dy="0" text-anchor="middle" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">1.0</tspan></text></g></g><g role="presentation"><line vector-effect="non-scaling-stroke" style="stroke: #252525; fill: transparent; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round;" role="presentation" shape-rendering="auto" x1="50" x2="50" y1="50" y2="250"></line><g role="presentation"><text direction="inherit" dx="0" x="39" y="214.97" id="chart-axis-1-tickLabels-0"><tspan x="39" dx="0" dy="0" text-anchor="end" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.2</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="39" y="174.97" id="chart-axis-1-tickLabels-1"><tspan x="39" dx="0" dy="0" text-anchor="end" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.4</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="39" y="134.97" id="chart-axis-1-tickLabels-2"><tspan x="39" dx="0" dy="0" text-anchor="end" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.6</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="39" y="94.96999999999998" id="chart-axis-1-tickLabels-3"><tspan x="39" dx="0" dy="0" text-anchor="end" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">0.8</tspan></text></g><g role="presentation"><text direction="inherit" dx="0" x="39" y="54.97" id="chart-axis-1-tickLabels-4"><tspan x="39" dx="0" dy="0" text-anchor="end" style="font-family: \'Gill Sans\', \'Seravek\', \'Trebuchet MS\', sans-serif; font-size: 14px; letter-spacing: normal; padding: 10px; fill: #252525; stroke: transparent;">1.0</tspan></text></g></g></svg><div style="z-index: 99; position: absolute; top: 0px; left: 0px; width: 100%; height: 100%;"><svg width="450" height="300" viewBox="0 0 450 300" style="overflow: visible; width: 100%; height: 100%;"></svg></div></div>';
-
 export default defineTest<typeof victory>({
-	run: ({ VictoryChart }) => {
-		const app = document.createElement('div');
-		document.body.append(app);
+	runWithDom: ({ VictoryChart, VictoryBar, VictoryLine }, container) => {
+		const chartElement = createElement(
+			VictoryChart,
+			{
+				width: 400,
+				height: 300,
+			},
+			createElement(VictoryBar, {
+				data: [
+					{
+						x: 1,
+						y: 2,
+					},
+					{
+						x: 2,
+						y: 4,
+					},
+					{
+						x: 3,
+						y: 6,
+					},
+				],
+			}),
+			createElement(VictoryLine, {
+				data: [
+					{
+						x: 1,
+						y: 3,
+					},
+					{
+						x: 2,
+						y: 5,
+					},
+					{
+						x: 3,
+						y: 7,
+					},
+				],
+			}),
+		);
 
-		const App = () => createElement(VictoryChart);
-		render(createElement(App), app);
+		using cleanup = new DisposableStack();
+		cleanup.defer(() => {
+			unmountComponentAtNode(container);
+		});
 
-		assert.ok(app.innerHTML === snapshot);
+		render(chartElement, container);
+
+		assert.ok(container.querySelector('.VictoryContainer'));
+
+		const svg = container.querySelector('svg[role="img"]');
+		assert.ok(svg);
+		assert.strictEqual(svg.getAttribute('viewBox'), '0 0 400 300');
+
+		const axisLines = svg.querySelectorAll('line');
+		assert.strictEqual(axisLines.length, 2);
+
+		const pathDescriptions = Array.from(svg.querySelectorAll('path'))
+			.map(pathElement => pathElement.getAttribute('d') ?? '');
+		// 3 bar paths + 1 polyline path
+		assert.strictEqual(pathDescriptions.length, 4);
+		for (const description of pathDescriptions) {
+			assert.match(description, /^M\s*-?\d/);
+		}
+
+		const linePath = pathDescriptions.at(-1)!;
+		assert.match(linePath, /^M[\d.,-]+L[\d.,-]+L[\d.,-]+$/);
+
+		const tickLabels = new Set(
+			Array.from(svg.querySelectorAll('text')).map(textElement => textElement.textContent),
+		);
+		assert.ok(tickLabels.has('1.0'));
+		assert.ok(tickLabels.has('7.0'));
 	},
 });

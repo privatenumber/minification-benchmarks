@@ -1,6 +1,7 @@
 export type Test<T = unknown> = {
-	preprocess?: (code: string) => string;
 	run: (exports: T) => void | Promise<void>;
+} | {
+	runWithDom: (exports: T, container: HTMLDivElement) => void | Promise<void>;
 };
 
 export const defineTest = <T>(

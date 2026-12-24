@@ -1,1 +1,3 @@
-export const artifactsDirectory = new URL('../artifacts', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+
+export const artifactsDirectory = fileURLToPath(new URL('../artifacts', import.meta.url));

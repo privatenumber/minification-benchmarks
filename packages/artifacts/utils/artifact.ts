@@ -1,10 +1,12 @@
-import fs from 'fs/promises';
-import path from 'path';
-import assert from 'assert';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import assert from 'node:assert';
+import { fileURLToPath } from 'node:url';
 import { readPackageUp, type NormalizedPackageJson } from 'read-pkg-up';
 import { getSize, getGzipSize } from '@minification-benchmarks/utils/get-size.ts';
 import { unpreserveComments } from './unpreserve-comments.ts';
 import type { Test } from './define-test.ts';
+import { createDomContainer } from './dom.ts';
 import { requireString } from './require-string.ts';
 import { blockConsole } from './block-console.ts';
 
@@ -23,7 +25,7 @@ const readPublicPackageUp = async (cwd: string) => {
 	return packageFound!.packageJson;
 };
 
-const nodeModulesPath = new URL('../node_modules', import.meta.url).pathname;
+const nodeModulesPath = fileURLToPath(new URL('../node_modules', import.meta.url));
 
 export class Artifact {
 	meta: ArtifactMeta;
@@ -103,16 +105,14 @@ export class Artifact {
 
 		assert.ok(this.loadTest, `No test for ${this.meta.package}`);
 		const test = await this.loadTest();
-		if (test.preprocess) {
-			code = test.preprocess(code);
-		}
 
-		const privateConsole = blockConsole();
-		try {
-			const codeExport = requireString(code);
-			await test.run(codeExport);
-		} finally {
-			privateConsole.restore();
+		using _console = blockConsole();
+		if ('runWithDom' in test) {
+			// Bundles such as jQuery and Vue detect the browser while loading.
+			using dom = createDomContainer();
+			await test.runWithDom(requireString(code), dom.container);
+		} else {
+			await test.run(requireString(code));
 		}
 	}
 }
