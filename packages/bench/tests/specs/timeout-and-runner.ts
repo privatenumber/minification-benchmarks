@@ -33,7 +33,7 @@ test('IPC workers exclude setup and teardown from every timed iteration, includi
 				child.send({ type: 'start' });
 			}
 		});
-		const [exitCode] = await once(child, 'exit');
+		const [exitCode] = await once(child, 'close');
 		expect(exitCode).toBe(instance === 'fail' ? 1 : 0);
 		return events;
 	};
@@ -76,18 +76,17 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 	let descendantPid: number | undefined;
 
 	try {
-		// 1. Slow startup (450ms) BEFORE 'ready' does NOT trigger 250ms minifierTimeout
+		// 1. Startup takes longer than the minifier timeout, but finishes before 'ready'.
 		const slowStartupWorker = path.join(directory, 'slow-startup.mjs');
 		await fs.writeFile(
 			slowStartupWorker,
 			`
 			import { setTimeout as sleep } from 'node:timers/promises';
-			await sleep(450);
-			process.on('message', (message) => {
+			await sleep(600);
+			process.once('message', (message) => {
 				if (message?.type !== 'start') return;
 				process.send({ type: 'minified', time: 5 });
 				process.send({ type: 'done', time: 5, minifiedBytes: 12, outputHash: 'abc123', maxRSS: 1024 });
-				process.exit(0);
 			});
 			process.send({ type: 'ready' });
 			`,
@@ -96,7 +95,7 @@ test('minifier timeout kills blocking minifiers and descendants without charging
 		const startupResult = await runMinifierWorker({
 			artifact: 'react',
 			minifier: 'esbuild',
-			minifierTimeout: 250,
+			minifierTimeout: 400,
 			startupTimeout: 5000,
 			workerPath: slowStartupWorker,
 			workerArgs: [],
@@ -168,7 +167,7 @@ test('slow validation outside minifier does not trigger minifier timeout', async
 			import fs from 'node:fs';
 			const outputIndex = process.argv.indexOf('--output');
 			const outputPath = outputIndex === -1 ? undefined : process.argv[outputIndex + 1];
-			process.on('message', (message) => {
+			process.once('message', (message) => {
 				if (message?.type !== 'start') return;
 				const code = 'module.exports=42;';
 				process.send({ type: 'minified', time: 4 });
@@ -176,7 +175,6 @@ test('slow validation outside minifier does not trigger minifier timeout', async
 					fs.writeFileSync(outputPath, code, 'utf8');
 				}
 				process.send({ type: 'done', time: 4, minifiedBytes: Buffer.byteLength(code), outputHash: 'deadbeef', maxRSS: 2048 });
-				process.exit(0);
 			});
 			process.send({ type: 'ready' });
 			`,

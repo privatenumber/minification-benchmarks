@@ -1,8 +1,12 @@
 import { describe } from 'manten';
 
-describe('benchmark', async () => {
+// Keep CPU-heavy minification and service teardown out of the timeout tests.
+await describe('benchmark', async () => {
 	await import('./specs/benchmark.ts');
 	await import('./specs/stats-and-compression.ts');
 	await import('./specs/timeout-and-runner.ts');
+});
+
+await describe('bench-compare', async () => {
 	await import('./specs/compare.ts');
 });
