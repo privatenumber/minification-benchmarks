@@ -15,6 +15,10 @@ export type MinifierHooks = {
 	teardown?: () => Promise<void> | void;
 };
 
+type MinifierOptions = MinifierHooks & {
+	executionModel?: 'in-process' | 'subprocess';
+};
+
 export type MinifiedResult = {
 	code: string;
 	time: number;
@@ -36,6 +40,8 @@ export class Minifier {
 
 	instances: Instances;
 
+	executionModel: 'in-process' | 'subprocess';
+
 	setup?: () => Promise<void> | void;
 
 	teardown?: () => Promise<void> | void;
@@ -47,12 +53,13 @@ export class Minifier {
 	constructor(
 		name: string,
 		instances: Instances,
-		hooks?: MinifierHooks,
+		options?: MinifierOptions,
 	) {
 		this.name = name;
 		this.instances = instances;
-		this.setup = hooks?.setup;
-		this.teardown = hooks?.teardown;
+		this.executionModel = options?.executionModel ?? 'in-process';
+		this.setup = options?.setup;
+		this.teardown = options?.teardown;
 	}
 
 	async loadMeta(
@@ -84,8 +91,8 @@ export type MinifierLoaded = {
 export const createMinifier = (
 	minifierName: string,
 	instances: Instances,
-	hooks?: MinifierHooks,
-) => new Minifier(minifierName, instances, hooks);
+	options?: MinifierOptions,
+) => new Minifier(minifierName, instances, options);
 
 export const measureMinifier = async (
 	minifier: Pick<Minifier, 'setup' | 'teardown'>,

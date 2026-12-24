@@ -1,6 +1,6 @@
 import { minBy } from 'lodash-es';
 import type { BenchmarkResultSuccessWithRuns, BenchmarkResultWithRuns } from '@minification-benchmarks/bench/types.ts';
-import { data } from '../data/index.ts';
+import { getData } from '../data/index.ts';
 import type { Artifact, Minifier } from '../types.ts';
 
 export type BestMinifier = [
@@ -199,7 +199,7 @@ const getScoredMinifiers = (
 };
 
 export const getAnalyzedData = (): AnalyzedData => {
-	const artifacts = Object.entries(data);
+	const artifacts = Object.entries(getData());
 	artifacts.sort((
 		[, { size: sizeA }],
 		[, { size: sizeB }],

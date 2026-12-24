@@ -49,6 +49,17 @@ export const computeTimeStats = (
 	};
 };
 
+export const getPeakRss = (samples: readonly { maxRSS?: number }[]) => {
+	let peak: number | undefined;
+	for (const { maxRSS } of samples) {
+		if (maxRSS === undefined) {
+			return undefined;
+		}
+		peak = Math.max(peak ?? 0, maxRSS);
+	}
+	return peak;
+};
+
 export type DeterminismSample = {
 	minifiedBytes: number;
 	minzippedBytes?: number;

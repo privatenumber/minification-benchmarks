@@ -9,4 +9,5 @@ export default createMinifier(
 	{
 		default: async ({ code }) => runMinifier(executable, ['js', '-'], { input: code }),
 	},
+	{ executionModel: 'subprocess' },
 );

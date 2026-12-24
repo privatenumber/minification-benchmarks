@@ -11,4 +11,5 @@ export default createMinifier(
 			input: code,
 		}),
 	},
+	{ executionModel: 'subprocess' },
 );

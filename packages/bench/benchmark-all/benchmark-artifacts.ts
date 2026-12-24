@@ -16,9 +16,12 @@ const needsArtifactRun = (
 	artifact: ArtifactLoaded,
 	minifiers: MinifierInstance[],
 	sampleSize: number,
-	force?: boolean,
-) => Boolean(force) || minifiers.some(
-	({ minifier, instance }) => !hasResults(artifact, minifier, instance, { runs: sampleSize }),
+	options?: BenchmarkRunOptions,
+) => Boolean(options?.force) || minifiers.some(
+	({ minifier, instance }) => !hasResults(artifact, minifier, instance, {
+		runs: sampleSize,
+		warmup: options?.warmup ?? 0,
+	}),
 );
 
 export const benchmarkArtifacts = async (
@@ -34,7 +37,7 @@ export const benchmarkArtifacts = async (
 			async ({ task: artifactTask, setOutput, setStatus }) => {
 				setOutput(byteFormatter.format(artifact.size).toString());
 
-				if (!needsArtifactRun(artifact, minifiers, sampleSize, options?.force)) {
+				if (!needsArtifactRun(artifact, minifiers, sampleSize, options)) {
 					return;
 				}
 

@@ -12,4 +12,5 @@ export default createMinifier(
 			['build', '--no-bundle', '--minify', '--env=disable', filePath],
 		),
 	},
+	{ executionModel: 'subprocess' },
 );

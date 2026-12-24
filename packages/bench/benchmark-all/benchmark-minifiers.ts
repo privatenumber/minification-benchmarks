@@ -1,7 +1,6 @@
 import type { Task } from 'tasuku';
 import type { ArtifactLoaded } from '@minification-benchmarks/artifacts';
 import {
-	data,
 	hasResults,
 	saveResults,
 	type RunnerMetadata,
@@ -20,22 +19,6 @@ const getMinifierKey = ({ minifier, instance }: MinifierInstance) => (
 	minifier.name + (instance === 'default' ? '' : ` (${instance})`)
 );
 
-const previouslyTimedOut = (
-	artifact: ArtifactLoaded,
-	entry: MinifierInstance,
-) => {
-	const existing = data[artifact.name]?.minified[getMinifierKey(entry)];
-	if (!existing) {
-		return false;
-	}
-	return (
-		existing.version === entry.minifier.meta.version
-		&& existing.configHash === entry.minifier.configHash
-		&& 'error' in existing.result
-		&& existing.result.error.message === 'timeout'
-	);
-};
-
 export const benchmarkMinifiers = async (
 	artifact: ArtifactLoaded,
 	minifiers: MinifierInstance[],
@@ -49,7 +32,10 @@ export const benchmarkMinifiers = async (
 			async ({ setStatus }) => {
 				if (
 					!options?.force
-					&& hasResults(artifact, minifier.minifier, minifier.instance, { runs: sampleSize })
+					&& hasResults(artifact, minifier.minifier, minifier.instance, {
+						runs: sampleSize,
+						warmup: options?.warmup ?? 0,
+					})
 				) {
 					return;
 				}
@@ -62,7 +48,6 @@ export const benchmarkMinifiers = async (
 					{
 						setStatus,
 						warmup: options?.warmup,
-						skipWarmup: previouslyTimedOut(artifact, minifier),
 						minifierTimeout: options?.timeout,
 					},
 				);

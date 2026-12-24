@@ -132,7 +132,7 @@ const argv = cli({
 	help: {
 		description: 'Run local A/B minification comparisons with compression, stats, RSS, warm batch, and source map overhead',
 		examples: [
-			'pnpm bench-compare --minifiers esbuild,oxc-minify,swc --artifacts react,lodash --runs 5 --warmup 1',
+			'pnpm bench-compare --minifiers esbuild,oxc-minify,swc --artifacts react,lodash --runs 5',
 			'pnpm bench-compare -m esbuild,oxc-minify -a react --warm --sourcemap',
 		],
 	},
@@ -156,8 +156,7 @@ const argv = cli({
 		warmup: {
 			type: Number,
 			alias: 'w',
-			default: 1,
-			description: 'Number of warmup runs',
+			description: 'Number of unmeasured runs (default: 0 cold, 1 with --warm)',
 		},
 		timeout: {
 			type: Number,
@@ -242,9 +241,9 @@ const main = async () => {
 		minifiers: minifiersFlag,
 		artifacts: artifactsFlag,
 		runs,
-		warmup,
 		timeout,
 		warm,
+		warmup = Number(warm),
 		sourcemap,
 		baseline,
 		skipValidation,

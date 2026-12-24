@@ -1,6 +1,5 @@
 export {
-	data,
-	benchHarnessHash,
+	getData,
 	getRunnerMetadata,
 	saveResults,
 	hasResults,

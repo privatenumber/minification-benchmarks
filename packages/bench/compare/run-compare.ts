@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
 import {
 	getGzipSize,
 	getBrotliSize,
@@ -20,8 +21,8 @@ import {
 	runValidationWorker,
 } from '../benchmark/run-benchmark.ts';
 import { benchmarkAverage } from '../benchmark-all/benchmark.ts';
-import { checkDeterminism, computeTimeStats, type DeterminismSample } from '../utils/stats.ts';
-import type { CompareWorkerMessage } from './compare-worker.ts';
+import { checkDeterminism, computeTimeStats, getPeakRss } from '../utils/stats.ts';
+import type { CompareWorkerSuccess, WorkerMessage } from '../benchmark/worker.ts';
 import { supportsSourcemap } from './sourcemap-minifiers.ts';
 
 const compareWorkerPath = fileURLToPath(new URL('compare-worker.ts', import.meta.url));
@@ -61,15 +62,6 @@ const waitForChildCleanup = (
 	const graceTimer = setTimeout(done, CLEANUP_GRACE_MS);
 	child.once('exit', done);
 });
-
-type CompareWorkerSuccess = {
-	samples: number[];
-	minifiedBytes: number;
-	outputHash: string;
-	maxRSS: number;
-	mapBytes?: number;
-	mapGzipBytes?: number;
-};
 
 type CompareWorkerResult = CompareWorkerSuccess | BenchmarkError;
 
@@ -164,20 +156,20 @@ const runCompareWorker = (options: {
 		});
 	});
 
-	child.on('message', (message: CompareWorkerMessage) => {
+	child.on('message', (message: WorkerMessage<CompareWorkerSuccess>) => {
 		if (settled || !message || typeof message !== 'object') {
 			return;
 		}
-		if (message.type === 'iteration-start') {
+		if (message.type === 'ready') {
 			resetTimer(options.minifierTimeout, () => {
 				settleImmediate({ error: { message: 'timeout' } });
 			});
 			if (child.connected) {
-				child.send({ type: 'go' });
+				child.send({ type: 'start' });
 			}
 			return;
 		}
-		if (message.type === 'iteration-end') {
+		if (message.type === 'minified') {
 			resetTimer(DEFAULT_STARTUP_TIMEOUT, () => {
 				settleImmediate({
 					error: {
@@ -222,7 +214,7 @@ const runCompareWorker = (options: {
 			clearTimeout(activeTimer);
 			resolve({
 				error: {
-					message: `Compare worker exited unexpectedly (exit code: ${code}, signal: ${signal})\nstdout tail:\n${stdout.slice(-1000)}\nstderr tail:\n${stderr.slice(-1000)}`,
+					message: truncateDiagnostics(`Compare worker exited unexpectedly (exit code: ${code}, signal: ${signal})\nstdout tail:\n${stdout.slice(-1000)}\nstderr tail:\n${stderr.slice(-1000)}`),
 				},
 			});
 		}
@@ -236,7 +228,7 @@ export type SourcemapComparisonResult = {
 	mapGzipBytes: number;
 	medianTime: number;
 	iqrTime: number;
-	maxRSS: number;
+	maxRSS?: number;
 	samples: number[];
 } | {
 	supported: false;
@@ -339,11 +331,10 @@ const runSourcemapCold = async (options: {
 	}
 
 	const times: number[] = [];
-	const determinismSamples: DeterminismSample[] = [];
+	const samples: CompareWorkerSuccess[] = [];
 	let minifiedBytes = 0;
 	let mapBytes = 0;
 	let mapGzipBytes = 0;
-	let maxRSS = 0;
 
 	for (let index = 0; index < options.runs; index += 1) {
 		const result = await runCompareWorker({
@@ -361,11 +352,8 @@ const runSourcemapCold = async (options: {
 				error: result.error,
 			};
 		}
-		determinismSamples.push({
-			minifiedBytes: result.minifiedBytes,
-			outputHash: result.outputHash,
-		});
-		const determinismError = checkDeterminism(determinismSamples, options.runs);
+		samples.push(result);
+		const determinismError = checkDeterminism(samples, options.runs);
 		if (determinismError) {
 			return {
 				supported: true,
@@ -377,7 +365,6 @@ const runSourcemapCold = async (options: {
 			mapBytes = result.mapBytes ?? 0;
 			mapGzipBytes = result.mapGzipBytes ?? 0;
 		}
-		maxRSS = Math.max(maxRSS, result.maxRSS);
 		times.push(result.samples[0]);
 	}
 
@@ -389,7 +376,7 @@ const runSourcemapCold = async (options: {
 		mapGzipBytes,
 		medianTime: stats.median,
 		iqrTime: stats.iqr,
-		maxRSS,
+		maxRSS: getPeakRss(samples),
 		samples: times,
 	};
 };

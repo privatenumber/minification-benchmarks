@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseJsonResult } from '@minification-benchmarks/utils/parse-json-result.ts';
+import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
 import {
 	getGzipSize,
 	getBrotliSize,
@@ -15,7 +16,7 @@ import {
 	registerProcessGroup,
 	unregisterProcessGroup,
 } from './process-group.ts';
-import type { MinifyWorkerMessage } from './minify-worker.ts';
+import type { MinifyWorkerSuccess, WorkerMessage } from './worker.ts';
 
 export const DEFAULT_MINIFIER_TIMEOUT = 10_000;
 export const DEFAULT_VALIDATION_TIMEOUT = 60_000;
@@ -60,7 +61,7 @@ const parseProcessError = (
 		return parseJsonResult(stderr, isBenchmarkErrorValue);
 	} catch {
 		const error: BenchmarkError['error'] = {
-			message: `Worker process exited unexpectedly (exit code: ${exitCode}, signal: ${signal})\nstdout tail:\n${tailLines(stdout)}\nstderr tail:\n${tailLines(stderr)}`,
+			message: truncateDiagnostics(`Worker process exited unexpectedly (exit code: ${exitCode}, signal: ${signal})\nstdout tail:\n${tailLines(stdout)}\nstderr tail:\n${tailLines(stderr)}`),
 		};
 		if (fallbackStage) {
 			error.stage = fallbackStage;
@@ -96,13 +97,6 @@ const waitForChildCleanup = (
 	const graceTimer = setTimeout(done, CLEANUP_GRACE_MS);
 	child.once('exit', done);
 });
-
-export type MinifyWorkerSuccess = {
-	time: number;
-	minifiedBytes: number;
-	outputHash: string;
-	maxRSS: number;
-};
 
 export type MinifyWorkerResult = MinifyWorkerSuccess | BenchmarkError;
 
@@ -195,7 +189,7 @@ export const runMinifierWorker = (
 		stderr = appendTail(stderr, chunk);
 	});
 
-	// Startup timeout covers Node boot + artifact read + minifier module import.
+	// Startup includes Node boot, artifact loading and minifier setup.
 	resetTimer(startupTimeout, () => {
 		settleImmediate({
 			error: {
@@ -205,7 +199,7 @@ export const runMinifierWorker = (
 		});
 	});
 
-	child.on('message', (message: MinifyWorkerMessage) => {
+	child.on('message', (message: WorkerMessage<MinifyWorkerSuccess>) => {
 		if (settled || !message || typeof message !== 'object') {
 			return;
 		}
@@ -222,12 +216,12 @@ export const runMinifierWorker = (
 		}
 
 		if (message.type === 'minified') {
-			// Minification finished; switch back to the generous I/O timeout for hashing/writing.
+			// Hashing, output writes and teardown use the longer I/O timeout.
 			resetTimer(startupTimeout, () => {
 				settleImmediate({
 					error: {
 						stage: 'output',
-						message: `Minifier worker output write timed out after ${startupTimeout}ms`,
+						message: `Minifier worker output phase timed out after ${startupTimeout}ms`,
 					},
 				});
 			});

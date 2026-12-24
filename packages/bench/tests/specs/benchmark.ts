@@ -3,8 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from 'manten';
 import { createFixture } from 'fs-fixture';
 import {
-	benchHarnessHash,
-	data,
+	getBenchHarnessHash,
+	getData,
 	getRunnerMetadata,
 	hasMatchingInputs,
 	hasResults,
@@ -15,6 +15,7 @@ import { Artifact } from '@minification-benchmarks/artifacts/utils/artifact.ts';
 import { SubprocessError } from 'nano-spawn';
 import type { BenchmarkResult } from '../../types.ts';
 import { parseBenchmarkProcessResult, runBenchmarkProcess } from '../../benchmark-all/benchmark.ts';
+import { formatBenchmarkError } from '../../benchmark/log.ts';
 import { runNode } from '../utils/run-node.ts';
 
 const successResult: BenchmarkResult = {
@@ -25,9 +26,51 @@ const successResult: BenchmarkResult = {
 	},
 };
 
+test('importing the data package needs neither the saved results nor the benchmark harness', async ({ signal }) => {
+	const dataModule = new URL('../../../data/index.ts', import.meta.url);
+	await runNode(`
+		import fs from 'node:fs';
+		import { syncBuiltinESMExports } from 'node:module';
+		const guard = read => (path, ...args) => {
+			if (String(path).endsWith('/data.json') || String(path).includes('/bench/benchmark/')) {
+				throw new Error('Unexpected read: ' + path);
+			}
+			return read(path, ...args);
+		};
+		fs.readFileSync = guard(fs.readFileSync);
+		fs.promises.readFile = guard(fs.promises.readFile);
+		syncBuiltinESMExports();
+		await import(${JSON.stringify(dataModule.href)});
+	`, signal);
+});
+
+test('bounds verbose errors and stacks without splitting UTF-8 or losing the summary', async ({ signal }) => {
+	const message = `first diagnostic\n${'𠮷'.repeat(40_000)}\nlast diagnostic`;
+	const error = formatBenchmarkError(new Error(message), 'minification');
+	expect(error.stage).toBe('minification');
+	expect(error.message.startsWith('first diagnostic')).toBe(true);
+	expect(error.message.endsWith('last diagnostic')).toBe(true);
+	for (const field of [error.message, error.stack!, formatBenchmarkError(message).message]) {
+		expect(Buffer.byteLength(field)).toBeLessThanOrEqual(4096);
+		expect(field).toMatch(/\d+ bytes omitted/);
+		expect(field).not.toContain('\uFFFD');
+	}
+
+	const logPath = new URL('../../benchmark/log.ts', import.meta.url).href;
+	const child = await runNode(String.raw`
+		import { logError } from ${JSON.stringify(logPath)};
+		logError(new Error('first diagnostic\n' + '𠮷'.repeat(40_000) + '\nlast diagnostic'), 'minification');
+	`, signal).catch(error_ => error_ as SubprocessError);
+	const parsed = parseBenchmarkProcessResult(child);
+	assert.ok('error' in parsed);
+	expect(parsed.error.message).toBe(error.message);
+});
+
 test('cache requires current Node, hashes, runs, and a successful result', async () => {
 	const artifact = await loadArtifact('react');
 	const minifier = await getMinifier('esbuild');
+	const data = getData();
+	const benchHarnessHash = getBenchHarnessHash();
 	const original = data[artifact.name];
 	try {
 		data[artifact.name] = {
@@ -72,6 +115,7 @@ test('cache requires current Node, hashes, runs, and a successful result', async
 			data: {
 				...successResult.data,
 				runs: 5,
+				warmupRuns: 0,
 			},
 		};
 		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
@@ -80,6 +124,10 @@ test('cache requires current Node, hashes, runs, and a successful result', async
 		// Sample count (runs) mismatch invalidates cache
 		expect(hasResults(artifact, minifier, 'default', { runs: 3 })).toBe(false);
 		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 3 })).toBe(false);
+
+		expect(hasResults(artifact, minifier, 'default', { warmup: 0 })).toBe(true);
+		expect(hasResults(artifact, minifier, 'default', { warmup: 1 })).toBe(false);
+		expect(hasMatchingInputs(artifact, minifier, 'default', { warmup: 1 })).toBe(false);
 
 		// artifactContentHash invalidation
 		cachedArtifact.artifactContentHash = 'stale-hash';

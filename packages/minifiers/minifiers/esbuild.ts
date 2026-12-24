@@ -17,6 +17,7 @@ export default createMinifier(
 		},
 	},
 	{
+		executionModel: 'subprocess',
 		setup: async () => {
 			// Start and warm the Go --service process before timing begins.
 			await esbuild.transform('');

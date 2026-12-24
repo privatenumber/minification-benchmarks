@@ -31,13 +31,24 @@ pnpm bench-all
 
 - `--artifact`, `-a`: filter artifact names by pattern.
 - `--minifier`, `-m`: filter minifier or instance names by pattern.
-- `--runs`, `-r`: number of runs per benchmark (default: 5).
-- `--force`, `-f`: rerun benchmarks even when results exist.
+- `--runs`, `-r`: number of measured runs per benchmark (default: 5).
+- `--warmup`, `-w`: number of extra unmeasured runs (default: 0). Each run starts a fresh worker, so these runs do not warm up the next worker's JavaScript engine.
+- `--timeout`, `-t`: time limit for each minification in milliseconds (default: 10000). Loading, setup, teardown and validation run outside this limit.
+- `--consistent`, `-c`: reuse the entire selection if all inputs match, including cached errors and timeouts. Otherwise, rerun every selected pair on the same runner.
+- `--force`, `-f`: rerun every selected pair, even with `--consistent`. Use this to retry cached errors or test a different timeout.
 - `--sort`, `-s`: sort the saved data.
 
-Both commands also accept `--help`.
+`pnpm bench` only prints its result. `pnpm bench-all` writes to `./packages/data/data/data.json`. By default it skips matching successes and retries errors.
 
-`pnpm bench` only prints its result. `pnpm bench-all` stores results in `packages/data/data/data.json` and skips pairs that already have a matching result unless `--force` is set.
+Compare minifiers locally without updating saved results:
+
+```sh
+pnpm bench-compare --minifiers esbuild,oxc-minify,swc --artifacts react --runs 3
+```
+
+`bench-compare` starts a fresh worker per sample by default. Pass `--warm` to reuse one worker per pair and discard the first run. `--warmup N` overrides the number of discarded runs in either mode. Peak RSS includes the Node worker and in-process engine. Node cannot measure the minifier's subprocesses this way, so those tools show `n/a (subprocess)`.
+
+All three commands accept `--help`.
 
 ## Update the README
 

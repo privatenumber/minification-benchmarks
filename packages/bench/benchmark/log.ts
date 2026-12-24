@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
 import {
 	getSize,
 	getGzipSize,
@@ -15,17 +17,15 @@ export const formatBenchmarkError = (
 	thrown: unknown,
 	stage?: string,
 ): BenchmarkError['error'] => {
-	let error: BenchmarkError['error'];
-	if (thrown instanceof Error) {
-		const cwd = process.cwd();
-		error = {
-			message: thrown.message.replaceAll(cwd, ''),
-			stack: thrown.stack?.replaceAll(cwd, ''),
-		};
-	} else {
-		error = {
-			message: JSON.stringify(thrown),
-		};
+	const cwd = process.cwd();
+	const message = thrown instanceof Error
+		? thrown.message
+		: inspect(thrown, { maxStringLength: null });
+	const error: BenchmarkError['error'] = {
+		message: truncateDiagnostics(message.replaceAll(cwd, '')),
+	};
+	if (thrown instanceof Error && thrown.stack) {
+		error.stack = truncateDiagnostics(thrown.stack.replaceAll(cwd, ''));
 	}
 
 	if (stage) {

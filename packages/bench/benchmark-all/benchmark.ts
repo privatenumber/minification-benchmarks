@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import spawn, { SubprocessError, type Result } from 'nano-spawn';
 import { parseJsonResult } from '@minification-benchmarks/utils/parse-json-result.ts';
+import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
 import {
 	getGzipSize,
 	getBrotliSize,
@@ -23,9 +24,9 @@ import {
 	runMinifierWorker,
 	runValidationWorker,
 	type MinifyWorkerResult,
-	type MinifyWorkerSuccess,
 } from '../benchmark/run-benchmark.ts';
-import { checkDeterminism, computeTimeStats } from '../utils/stats.ts';
+import type { MinifyWorkerSuccess } from '../benchmark/worker.ts';
+import { checkDeterminism, computeTimeStats, getPeakRss } from '../utils/stats.ts';
 
 const isOptionalFiniteNumber = (value: unknown) => (
 	value === undefined
@@ -90,7 +91,7 @@ export const parseBenchmarkProcessResult = (
 			: '';
 		return {
 			error: {
-				message: `Failed to parse JSON result (exit code: ${exitCode}, signal: ${signal})${cause}\nstdout tail:\n${tail(minificationProcess.stdout)}\nstderr tail:\n${tail(minificationProcess.stderr)}`,
+				message: truncateDiagnostics(`Failed to parse JSON result (exit code: ${exitCode}, signal: ${signal})${cause}\nstdout tail:\n${tail(minificationProcess.stdout)}\nstderr tail:\n${tail(minificationProcess.stderr)}`),
 			},
 		};
 	}
@@ -175,7 +176,7 @@ const formatSampleFailure = (
 	return {
 		error: {
 			...errorResult.error,
-			message,
+			message: truncateDiagnostics(message),
 			failedSample: sampleLabel,
 		},
 	};
@@ -189,7 +190,6 @@ const formatErrorStatus = (
 export type BenchmarkAverageOptions = {
 	setStatus?: (status: string) => void;
 	warmup?: number;
-	skipWarmup?: boolean;
 	minifierTimeout?: number;
 	validationTimeout?: number;
 	startupTimeout?: number;
@@ -313,7 +313,6 @@ const buildBenchmarkSuccess = (
 ): BenchmarkResultWithRuns => {
 	const times = measured.samples.map(sample => sample.time);
 	const stats = computeTimeStats(times);
-	const maxRSS = Math.max(...measured.samples.map(sample => sample.maxRSS));
 
 	return {
 		data: {
@@ -329,7 +328,7 @@ const buildBenchmarkSuccess = (
 			maxTime: stats.max,
 			samples: times,
 			warmupRuns,
-			maxRSS,
+			maxRSS: getPeakRss(measured.samples),
 			runs: sampleSize,
 		},
 	};
@@ -344,7 +343,7 @@ const resolveBenchmarkRunners = (
 	const minifierTimeout = options.minifierTimeout ?? DEFAULT_MINIFIER_TIMEOUT;
 	return {
 		setStatus: options.setStatus ?? (() => {}),
-		warmupRuns: options.skipWarmup ? 0 : (options.warmup ?? 1),
+		warmupRuns: options.warmup ?? 0,
 		runWorker: options.runWorker ?? (({ outputPath }) => runMinifierWorker({
 			artifact,
 			minifier,

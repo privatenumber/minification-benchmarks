@@ -124,7 +124,7 @@ const buildRow = (
 	const speedup = baselineTime && median > 0
 		? `${(baselineTime / median).toFixed(2)}x`
 		: '-';
-	const peakRss = formatOptionalBytes(data.maxRSS === undefined ? undefined : data.maxRSS * 1024);
+	const peakRss = data.maxRSS === undefined ? 'n/a (subprocess)' : formatBytes(data.maxRSS * 1024);
 
 	return [
 		entry.minifier,
@@ -194,5 +194,5 @@ export const formatCompareTable = (
 	const footnote = baseline
 		? `\nBaseline: ${baseline.name} (1.00x; >1.00x is faster)`
 		: '';
-	return `${table}${footnote}`;
+	return `${table}${footnote}\nPeak RSS: RUSAGE_SELF measures the Node worker, not its subprocesses. Only in-process minifiers report memory.`;
 };

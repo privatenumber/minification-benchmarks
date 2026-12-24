@@ -3,10 +3,11 @@ import { cli } from 'cleye';
 import { getArtifacts, loadArtifact, type ArtifactLoaded } from '@minification-benchmarks/artifacts';
 import { getMinifiers } from '@minification-benchmarks/minifiers';
 import {
-	data,
+	getData,
 	getRunnerMetadata,
 	hasMatchingInputs,
 	saveData,
+	type CacheCheckOptions,
 } from '@minification-benchmarks/data';
 import { DEFAULT_MINIFIER_TIMEOUT } from '../benchmark/run-benchmark.ts';
 import { benchmarkArtifacts } from './benchmark-artifacts.ts';
@@ -34,8 +35,8 @@ const argv = cli({
 		warmup: {
 			type: Number,
 			alias: 'w',
-			default: 1,
-			description: 'Number of warmup runs before measured samples',
+			default: 0,
+			description: 'Number of unmeasured runs in separate workers before sampling',
 		},
 		timeout: {
 			type: Number,
@@ -52,7 +53,7 @@ const argv = cli({
 			type: Boolean,
 			alias: 'c',
 			default: false,
-			description: 'Re-run the full active matrix on one runner whenever any input changed',
+			description: 'Reuse all matching results, including errors, or rerun the entire selection on one runner. Use --force to retry cached errors.',
 		},
 		sort: {
 			type: Boolean,
@@ -110,10 +111,11 @@ const loadMinifiers = async (
 const allMatrixInputsMatch = (
 	artifacts: ArtifactLoaded[],
 	minifiers: MinifierInstance[],
-	runs: number,
+	options: CacheCheckOptions,
 	isFullMatrix: boolean,
 ) => {
 	if (isFullMatrix) {
+		const data = getData();
 		const activeArtifacts = new Set(artifacts.map(artifact => artifact.name));
 		const activeMinifiers = new Set(minifiers.map(getMinifierKey));
 		const existingArtifacts = Object.keys(data);
@@ -135,7 +137,7 @@ const allMatrixInputsMatch = (
 	}
 
 	return artifacts.every(artifact => minifiers.every(
-		({ minifier, instance }) => hasMatchingInputs(artifact, minifier, instance, { runs }),
+		({ minifier, instance }) => hasMatchingInputs(artifact, minifier, instance, options),
 	));
 };
 
@@ -143,6 +145,7 @@ const pruneStaleEntries = (
 	artifacts: ArtifactLoaded[],
 	minifiers: MinifierInstance[],
 ) => {
+	const data = getData();
 	const artifactNames = new Set(artifacts.map(artifact => artifact.name));
 	const minifierNames = new Set(minifiers.map(getMinifierKey));
 	for (const [name, artifact] of Object.entries(data)) {
@@ -187,7 +190,10 @@ const main = async () => {
 
 	let effectiveForce = force;
 	if (consistent && !force) {
-		if (allMatrixInputsMatch(artifacts, minifiers, runs, isFullMatrix)) {
+		if (allMatrixInputsMatch(artifacts, minifiers, {
+			runs,
+			warmup,
+		}, isFullMatrix)) {
 			if (sort) {
 				await saveData(true);
 			}

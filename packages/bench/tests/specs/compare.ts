@@ -2,8 +2,30 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import spawn from 'nano-spawn';
 import { expect, test } from 'manten';
+import { getMinifier } from '@minification-benchmarks/minifiers';
+import { minifyWithSourcemap } from '../../compare/sourcemap-minifiers.ts';
 
 const compareCliPath = fileURLToPath(new URL('../../compare/cli.ts', import.meta.url));
+
+test('sourcemap generation preserves the configured minifier output', async () => {
+	const input = {
+		code: '"use strict";function f(x){return x===null||x===undefined?undefined:x.bar}module.exports=["日本語",f];',
+		filePath: 'sample.js',
+	};
+	for (const name of ['esbuild', 'swc', 'terser', 'uglify-js']) {
+		const minifier = await getMinifier(name);
+		await minifier.setup?.();
+		try {
+			for (const [instance, minify] of Object.entries(minifier.instances)) {
+				const mapped = await minifyWithSourcemap(minifier.name, instance, input);
+				expect(mapped.code).toBe(await minify(input));
+				expect(JSON.parse(mapped.map)).toMatchObject({ version: 3 });
+			}
+		} finally {
+			await minifier.teardown?.();
+		}
+	}
+});
 
 test('bench-compare CLI runs cold A/B comparison with JSON output', async ({ signal }) => {
 	const { stdout } = await spawn(
@@ -47,7 +69,7 @@ test('bench-compare CLI runs cold A/B comparison with JSON output', async ({ sig
 							zstdBytes: number;
 							medianTime: number;
 							iqrTime: number;
-							maxRSS: number;
+							maxRSS?: number;
 							samples: number[];
 						};
 					};
@@ -74,7 +96,11 @@ test('bench-compare CLI runs cold A/B comparison with JSON output', async ({ sig
 		expect(entry.result.data.zstdBytes).toBeGreaterThan(0);
 		expect(entry.result.data.medianTime).toBeGreaterThan(0);
 		expect(entry.result.data.iqrTime).toBeGreaterThanOrEqual(0);
-		expect(entry.result.data.maxRSS).toBeGreaterThan(0);
+		if (entry.minifier === 'esbuild') {
+			expect(entry.result.data.maxRSS).toBeUndefined();
+		} else {
+			expect(entry.result.data.maxRSS).toBeGreaterThan(0);
+		}
 		expect(entry.result.data.samples.length).toBe(2);
 	}
 }, 20_000);
@@ -90,8 +116,6 @@ test('bench-compare CLI supports warm mode, sourcemap overhead, and formatted ta
 			'moment',
 			'--runs',
 			'2',
-			'--warmup',
-			'1',
 			'--warm',
 			'--sourcemap',
 			'--json',
@@ -101,13 +125,16 @@ test('bench-compare CLI supports warm mode, sourcemap overhead, and formatted ta
 
 	const parsed = JSON.parse(warmJson) as {
 		mode: string;
+		warmup: number;
 		sourcemap: boolean;
 		artifacts: {
 			moment: {
 				results: {
 					minifier: string;
+					result: { data: { maxRSS?: number } };
 					sourcemap?: {
 						supported: boolean;
+						maxRSS?: number;
 						mapBytes?: number;
 						mapGzipBytes?: number;
 						medianTime?: number;
@@ -118,12 +145,20 @@ test('bench-compare CLI supports warm mode, sourcemap overhead, and formatted ta
 	};
 
 	expect(parsed.mode).toBe('warm');
+	expect(parsed.warmup).toBe(1);
 	expect(parsed.sourcemap).toBe(true);
 	for (const entry of parsed.artifacts.moment.results) {
 		assert.ok(entry.sourcemap?.supported);
 		expect(entry.sourcemap.mapBytes).toBeGreaterThan(0);
 		expect(entry.sourcemap.mapGzipBytes).toBeGreaterThan(0);
 		expect(entry.sourcemap.medianTime).toBeGreaterThan(0);
+		for (const result of [entry.result.data, entry.sourcemap]) {
+			if (entry.minifier === 'esbuild') {
+				expect(result.maxRSS).toBeUndefined();
+			} else {
+				expect(result.maxRSS).toBeGreaterThan(0);
+			}
+		}
 	}
 
 	const { stdout: tableOutput } = await spawn(
@@ -136,8 +171,6 @@ test('bench-compare CLI supports warm mode, sourcemap overhead, and formatted ta
 			'moment',
 			'--runs',
 			'2',
-			'--warmup',
-			'0',
 		],
 		{ signal },
 	);
@@ -150,5 +183,8 @@ test('bench-compare CLI supports warm mode, sourcemap overhead, and formatted ta
 	expect(tableOutput).toContain('IQR');
 	expect(tableOutput).toContain('Speedup');
 	expect(tableOutput).toContain('Peak RSS');
+	expect(tableOutput).toContain('[cold | 2 runs, 0 warmup]');
+	expect(tableOutput).toMatch(/esbuild .*n\/a \(subprocess\)/);
+	expect(tableOutput).toContain('RUSAGE_SELF');
 	expect(tableOutput).toContain('Baseline: esbuild');
 }, 20_000);

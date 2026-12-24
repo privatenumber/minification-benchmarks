@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +11,64 @@ import {
 	runSingleBenchmark,
 } from '../../benchmark/run-benchmark.ts';
 import { benchmarkAverage } from '../../benchmark-all/benchmark.ts';
+
+test('IPC workers exclude setup and teardown from every timed iteration, including failures', async ({ signal }) => {
+	const run = async (workerPath: string, args: string[], instance = 'default') => {
+		const child = fork(new URL(workerPath, import.meta.url), [
+			'--artifact',
+			'react',
+			'--minifier',
+			'../../bench/tests/fixtures/ipc-minifier.ts',
+			'--instance',
+			instance,
+			...args,
+		], { signal });
+		const events: string[] = [];
+		child.on('message', ({ type, time }: {
+			type: string;
+			time?: number;
+		}) => {
+			events.push(type === 'minified' ? `minified:${time}` : type);
+			if (type === 'ready') {
+				child.send({ type: 'start' });
+			}
+		});
+		const [exitCode] = await once(child, 'exit');
+		expect(exitCode).toBe(instance === 'fail' ? 1 : 0);
+		return events;
+	};
+
+	const iteration = ['ready', 'minify', 'minified:2'];
+	expect(await run('../../benchmark/minify-worker.ts', [])).toStrictEqual([
+		'setup', ...iteration, 'teardown', 'done',
+	]);
+	expect(await run('../../compare/compare-worker.ts', ['--warmup', '1', '--runs', '2'])).toStrictEqual([
+		'setup', ...iteration, ...iteration, ...iteration, 'teardown', 'done',
+	]);
+	expect(await run('../../benchmark/minify-worker.ts', [], 'fail')).toStrictEqual([
+		'setup', ...iteration, 'teardown', 'error',
+	]);
+}, 10_000);
+
+test('cold benchmarks skip warmup by default and omit subprocess RSS', async () => {
+	const phases: string[] = [];
+	const result = await benchmarkAverage('react', 'esbuild.ts', 'default', 2, {
+		skipPostValidation: true,
+		readOutput: async () => 'module.exports=1;',
+		runWorker: async ({ phase }) => {
+			phases.push(phase);
+			return {
+				time: 1,
+				minifiedBytes: 17,
+				outputHash: 'same',
+			};
+		},
+	});
+	assert.ok('data' in result);
+	expect(phases).toStrictEqual(['measured', 'measured']);
+	expect(result.data.warmupRuns).toBe(0);
+	expect(result.data.maxRSS).toBeUndefined();
+});
 
 test('minifier timeout kills blocking minifiers and descendants without charging startup time', async () => {
 	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'bench-timeout-isolation-'));

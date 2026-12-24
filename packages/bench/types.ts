@@ -12,7 +12,7 @@ export type BenchmarkData = {
 	maxTime?: number;
 	samples?: number[];
 	warmupRuns?: number;
-	// Peak resident set size in KiB (process.resourceUsage().maxRSS)
+	// Peak worker RSS in KiB, only for in-process engines (RUSAGE_SELF excludes child processes).
 	maxRSS?: number;
 };
 

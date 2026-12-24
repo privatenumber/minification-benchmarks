@@ -1,8 +1,8 @@
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readJsonFile } from '@minification-benchmarks/utils/read-json-file.ts';
 import { sortObjectKeys } from '@minification-benchmarks/utils/sort-object-keys.ts';
 import type { ArtifactLoaded } from '@minification-benchmarks/artifacts';
 import type { MinifierLoaded } from '@minification-benchmarks/minifiers';
@@ -12,8 +12,6 @@ import { sortArtifacts, sortMinifiers } from './sort.ts';
 import { getBenchHarnessHash } from './harness-hash.ts';
 
 const dataPath = fileURLToPath(new URL('data.json', import.meta.url));
-
-export const benchHarnessHash = await getBenchHarnessHash();
 
 export const getRunnerMetadata = (): RunnerMetadata => {
 	const cpus = os.cpus();
@@ -27,17 +25,26 @@ export const getRunnerMetadata = (): RunnerMetadata => {
 	};
 };
 
-export const data = await readJsonFile(dataPath).catch((error: NodeJS.ErrnoException) => {
-	if (error.code === 'ENOENT') {
-		return {};
+let cachedData: Data | undefined;
+
+export const getData = (): Data => {
+	if (!cachedData) {
+		try {
+			cachedData = JSON.parse(readFileSync(dataPath, 'utf8')) as Data;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+				throw error;
+			}
+			cachedData = {};
+		}
 	}
-	throw error;
-}) as Data;
+	return cachedData;
+};
 
 export const saveData = async (
 	minifiersSort = false,
 ) => {
-	const sortedData = sortObjectKeys(data, sortArtifacts);
+	const sortedData = sortObjectKeys(getData(), sortArtifacts);
 
 	if (minifiersSort) {
 		for (const artifact of Object.values(sortedData)) {
@@ -56,13 +63,14 @@ export const saveData = async (
 
 export type CacheCheckOptions = {
 	runs?: number;
+	warmup?: number;
 	benchHarnessHash?: string;
 };
 
 const getArtifact = (
 	artifact: ArtifactLoaded,
 ): Artifact | false => {
-	const foundArtifact = data[artifact.name];
+	const foundArtifact = getData()[artifact.name];
 	const hasArtifact = (
 		foundArtifact?.version === artifact.packageJson.version
 		&& foundArtifact?.filePath === artifact.filePath
@@ -98,17 +106,19 @@ const getMatchingMinifier = (
 ) => {
 	const minifierName = getMinifierName(minifier, minifierInstance);
 	const foundMinifier = artifact.minified[minifierName];
-	const expectedHarnessHash = options?.benchHarnessHash ?? benchHarnessHash;
+	const expectedHarnessHash = options?.benchHarnessHash ?? getBenchHarnessHash();
 	if (!hasValidMinifierMetadata(foundMinifier, minifier, expectedHarnessHash)) {
 		return undefined;
 	}
 
-	if (
-		options?.runs !== undefined
-		&& 'data' in foundMinifier.result
-		&& foundMinifier.result.data.runs !== options.runs
-	) {
-		return undefined;
+	if (options && 'data' in foundMinifier.result) {
+		const { runs, warmupRuns } = foundMinifier.result.data;
+		if (
+			(options.runs !== undefined && runs !== options.runs)
+			|| (options.warmup !== undefined && warmupRuns !== options.warmup)
+		) {
+			return undefined;
+		}
 	}
 
 	return foundMinifier;
@@ -189,7 +199,7 @@ export const saveResults = async (
 			runner,
 			minified: {},
 		};
-		data[artifact.name] = foundArtifact;
+		getData()[artifact.name] = foundArtifact;
 	}
 
 	const minifierName = getMinifierName(minifier, minifierInstance);
@@ -197,7 +207,7 @@ export const saveResults = async (
 		minifierPath: minifier.minifierPath!,
 		version: minifier.meta.version,
 		configHash: minifier.configHash!,
-		benchHarnessHash: options?.benchHarnessHash ?? benchHarnessHash,
+		benchHarnessHash: options?.benchHarnessHash ?? getBenchHarnessHash(),
 		node: process.version,
 		result,
 	};
