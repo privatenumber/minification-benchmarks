@@ -6,6 +6,13 @@ test('returns original string reference when no preserved comments exist', () =>
 	expect(unpreserveComments(code)).toBe(code);
 });
 
+test('preserves hashbang and HTML comments and UTF-16 spans', () => {
+	const code = '#!/usr/bin/env node\n<!-- @license untouched\nconst text = "😀漢字"; /*! remove */\n//! legal';
+	expect(unpreserveComments(code)).toBe(
+		'#!/usr/bin/env node\n<!-- @license untouched\nconst text = "😀漢字"; /* remove */\n// legal',
+	);
+});
+
 test('unpreserves /*! and /**! block comments', () => {
 	expect(unpreserveComments('/*! banner */\n/**! jsdoc banner */\nconst x = 1;')).toBe(
 		'/* banner */\n/** jsdoc banner */\nconst x = 1;',
