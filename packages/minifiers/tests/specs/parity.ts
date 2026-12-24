@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { expect, test } from 'manten';
+import { createFixture } from 'fs-fixture';
 import { getNativeImagePath } from 'google-closure-compiler/lib/utils.js';
 import { loadArtifact } from '@minification-benchmarks/artifacts';
 import { getMinifier, measureMinifier } from '../../index.ts';
@@ -29,53 +28,39 @@ test('google-closure-compiler preserves top-level globals, UTF-8, and resolves n
 	}
 
 	const closure = await getMinifier('google-closure-compiler');
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'closure-parity-'));
-	try {
-		const filePath = path.join(directory, 'sample.js');
-		const code = 'var topLevelGlobal = "你好世界"; function topLevelFn(longParam) { return longParam + topLevelGlobal; } console.log(topLevelFn(1));\n';
-		await fs.writeFile(filePath, code);
+	const code = 'var topLevelGlobal = "你好世界"; function topLevelFn(longParam) { return longParam + topLevelGlobal; } console.log(topLevelFn(1));\n';
+	await using fixture = await createFixture({
+		'sample.js': code,
+	});
 
-		const result = await measureMinifier(closure, closure.instances.default, {
-			code,
-			filePath,
-		});
+	const result = await measureMinifier(closure, closure.instances.default, {
+		code,
+		filePath: fixture.getPath('sample.js'),
+	});
 
-		expect(result.code).toContain('topLevelGlobal');
-		expect(result.code).toContain('topLevelFn');
-		expect(result.code).toContain('你好世界');
-	} finally {
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
-	}
+	expect(result.code).toContain('topLevelGlobal');
+	expect(result.code).toContain('topLevelFn');
+	expect(result.code).toContain('你好世界');
 }, 10_000);
 
 test('Closure bounds verbose errors but keeps the first diagnostic and summary', async () => {
 	const closure = await getMinifier('google-closure-compiler');
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'closure-error-'));
-	try {
-		const filePath = path.join(directory, 'invalid.js');
-		const code = `const invalid = ; // ${'界'.repeat(50_000)}\n`;
-		await fs.writeFile(filePath, code);
+	const code = `const invalid = ; // ${'界'.repeat(50_000)}\n`;
+	await using fixture = await createFixture({
+		'invalid.js': code,
+	});
 
-		const error = await measureMinifier(closure, closure.instances.default, {
-			code,
-			filePath,
-		}).catch((error_: unknown) => error_);
+	const error = await measureMinifier(closure, closure.instances.default, {
+		code,
+		filePath: fixture.getPath('invalid.js'),
+	}).catch((error_: unknown) => error_);
 
-		assert.ok(error instanceof Error);
-		expect(Buffer.byteLength(error.message)).toBeLessThanOrEqual(4096);
-		expect(error.message).toContain('JSC_PARSE_ERROR');
-		expect(error.message).toMatch(/\d+ bytes omitted/);
-		expect(error.message).toContain('1 error(s)');
-		expect(error.message).not.toContain('\uFFFD');
-	} finally {
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
-	}
+	assert.ok(error instanceof Error);
+	expect(Buffer.byteLength(error.message)).toBeLessThanOrEqual(4096);
+	expect(error.message).toContain('JSC_PARSE_ERROR');
+	expect(error.message).toMatch(/\d+ bytes omitted/);
+	expect(error.message).toContain('1 error(s)');
+	expect(error.message).not.toContain('\uFFFD');
 }, 10_000);
 
 test('swc and terser target modern ECMAScript and uglify-js preserves strict directive', async () => {
