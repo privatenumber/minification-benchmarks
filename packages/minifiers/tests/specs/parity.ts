@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,6 +43,33 @@ test('google-closure-compiler preserves top-level globals, UTF-8, and resolves n
 		expect(result.code).toContain('topLevelGlobal');
 		expect(result.code).toContain('topLevelFn');
 		expect(result.code).toContain('你好世界');
+	} finally {
+		await fs.rm(directory, {
+			recursive: true,
+			force: true,
+		});
+	}
+}, 10_000);
+
+test('Closure bounds verbose errors but keeps the first diagnostic and summary', async () => {
+	const closure = await getMinifier('google-closure-compiler');
+	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'closure-error-'));
+	try {
+		const filePath = path.join(directory, 'invalid.js');
+		const code = `const invalid = ; // ${'界'.repeat(50_000)}\n`;
+		await fs.writeFile(filePath, code);
+
+		const error = await measureMinifier(closure, closure.instances.default, {
+			code,
+			filePath,
+		}).catch((error_: unknown) => error_);
+
+		assert.ok(error instanceof Error);
+		expect(Buffer.byteLength(error.message)).toBeLessThanOrEqual(4096);
+		expect(error.message).toContain('JSC_PARSE_ERROR');
+		expect(error.message).toMatch(/\d+ bytes omitted/);
+		expect(error.message).toContain('1 error(s)');
+		expect(error.message).not.toContain('\uFFFD');
 	} finally {
 		await fs.rm(directory, {
 			recursive: true,
