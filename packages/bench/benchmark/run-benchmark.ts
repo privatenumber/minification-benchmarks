@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseJsonResult } from '@minification-benchmarks/utils/parse-json-result.ts';
 import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
@@ -14,7 +14,10 @@ import type { BenchmarkError, BenchmarkResult } from '../types.ts';
 import {
 	killProcessGroup,
 	registerProcessGroup,
+	shouldHandleWorkerMessage,
 	unregisterProcessGroup,
+	waitForChildCleanup,
+	waitForWorkerExit,
 } from './process-group.ts';
 import type { MinifyWorkerSuccess, WorkerMessage } from './worker.ts';
 
@@ -23,7 +26,6 @@ export const DEFAULT_VALIDATION_TIMEOUT = 60_000;
 export const DEFAULT_STARTUP_TIMEOUT = 60_000;
 
 const MAX_BUFFER_LENGTH = 64 * 1024;
-const CLEANUP_GRACE_MS = 200;
 
 const minifyWorkerPath = fileURLToPath(new URL('minify-worker.ts', import.meta.url));
 const validateWorkerPath = fileURLToPath(new URL('validate-worker.ts', import.meta.url));
@@ -69,34 +71,6 @@ const parseProcessError = (
 		return { error };
 	}
 };
-
-const waitForChildCleanup = (
-	child: ChildProcess,
-	pid: number | undefined,
-) => new Promise<void>((resolve) => {
-	if (child.connected) {
-		child.disconnect();
-	}
-	if (child.exitCode !== null || child.signalCode !== null) {
-		if (pid !== undefined) {
-			killProcessGroup(pid);
-			unregisterProcessGroup(pid);
-		}
-		resolve();
-		return;
-	}
-
-	const done = () => {
-		clearTimeout(graceTimer);
-		if (pid !== undefined) {
-			killProcessGroup(pid);
-			unregisterProcessGroup(pid);
-		}
-		resolve();
-	};
-	const graceTimer = setTimeout(done, CLEANUP_GRACE_MS);
-	child.once('exit', done);
-});
 
 export type MinifyWorkerResult = MinifyWorkerSuccess | BenchmarkError;
 
@@ -176,7 +150,7 @@ export const runMinifierWorker = (
 		}
 		settled = true;
 		clearTimeout(activeTimer);
-		waitForChildCleanup(child, pid).then(
+		waitForChildCleanup(child).then(
 			() => resolve(result),
 			() => resolve(result),
 		);
@@ -200,7 +174,7 @@ export const runMinifierWorker = (
 	});
 
 	child.on('message', (message: WorkerMessage<MinifyWorkerSuccess>) => {
-		if (settled || !message || typeof message !== 'object') {
+		if (settled || !shouldHandleWorkerMessage(child, message)) {
 			return;
 		}
 
@@ -243,25 +217,28 @@ export const runMinifierWorker = (
 		}
 	});
 
-	child.on('error', (error) => {
-		settleImmediate({
-			error: {
-				message: `Failed to spawn minifier worker: ${error.message}`,
-			},
-		});
-	});
-
-	child.on('exit', (code, signal) => {
-		if (pid !== undefined) {
+	child.once('exit', () => {
+		clearTimeout(activeTimer);
+		if (!settled && pid !== undefined) {
 			killProcessGroup(pid);
 			unregisterProcessGroup(pid);
 		}
-		if (!settled) {
-			settled = true;
-			clearTimeout(activeTimer);
-			resolve(parseProcessError(stderr, stdout, code, signal));
-		}
 	});
+	waitForWorkerExit(child).then(
+		({ code, signal }) => {
+			if (!settled) {
+				settled = true;
+				resolve(parseProcessError(stderr, stdout, code, signal));
+			}
+		},
+		(error: Error) => {
+			settleImmediate({
+				error: {
+					message: `Failed to spawn minifier worker: ${error.message}`,
+				},
+			});
+		},
+	);
 });
 
 export type RunValidationWorkerOptions = {

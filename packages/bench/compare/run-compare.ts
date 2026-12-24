@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { truncateDiagnostics } from '@minification-benchmarks/utils/truncate-diagnostics.ts';
 import {
@@ -13,7 +13,10 @@ import type { BenchmarkError, BenchmarkResultWithRuns } from '../types.ts';
 import {
 	killProcessGroup,
 	registerProcessGroup,
+	shouldHandleWorkerMessage,
 	unregisterProcessGroup,
+	waitForChildCleanup,
+	waitForWorkerExit,
 } from '../benchmark/process-group.ts';
 import {
 	DEFAULT_MINIFIER_TIMEOUT,
@@ -27,7 +30,6 @@ import { supportsSourcemap } from './sourcemap-minifiers.ts';
 
 const compareWorkerPath = fileURLToPath(new URL('compare-worker.ts', import.meta.url));
 const MAX_BUFFER_LENGTH = 64 * 1024;
-const CLEANUP_GRACE_MS = 200;
 
 const appendTail = (current: string, chunk: Buffer) => {
 	const combined = current + chunk.toString('utf8');
@@ -35,33 +37,6 @@ const appendTail = (current: string, chunk: Buffer) => {
 		? combined.slice(-MAX_BUFFER_LENGTH)
 		: combined;
 };
-
-const waitForChildCleanup = (
-	child: ChildProcess,
-	pid: number | undefined,
-) => new Promise<void>((resolve) => {
-	if (child.connected) {
-		child.disconnect();
-	}
-	if (child.exitCode !== null || child.signalCode !== null) {
-		if (pid !== undefined) {
-			killProcessGroup(pid);
-			unregisterProcessGroup(pid);
-		}
-		resolve();
-		return;
-	}
-	const done = () => {
-		clearTimeout(graceTimer);
-		if (pid !== undefined) {
-			killProcessGroup(pid);
-			unregisterProcessGroup(pid);
-		}
-		resolve();
-	};
-	const graceTimer = setTimeout(done, CLEANUP_GRACE_MS);
-	child.once('exit', done);
-});
 
 type CompareWorkerResult = CompareWorkerSuccess | BenchmarkError;
 
@@ -134,7 +109,7 @@ const runCompareWorker = (options: {
 		}
 		settled = true;
 		clearTimeout(activeTimer);
-		waitForChildCleanup(child, pid).then(
+		waitForChildCleanup(child).then(
 			() => resolve(result),
 			() => resolve(result),
 		);
@@ -157,7 +132,7 @@ const runCompareWorker = (options: {
 	});
 
 	child.on('message', (message: WorkerMessage<CompareWorkerSuccess>) => {
-		if (settled || !message || typeof message !== 'object') {
+		if (settled || !shouldHandleWorkerMessage(child, message)) {
 			return;
 		}
 		if (message.type === 'ready') {
@@ -196,29 +171,32 @@ const runCompareWorker = (options: {
 		}
 	});
 
-	child.on('error', (error) => {
-		settleImmediate({
-			error: {
-				message: `Failed to spawn compare worker: ${error.message}`,
-			},
-		});
-	});
-
-	child.on('exit', (code, signal) => {
-		if (pid !== undefined) {
+	child.once('exit', () => {
+		clearTimeout(activeTimer);
+		if (!settled && pid !== undefined) {
 			killProcessGroup(pid);
 			unregisterProcessGroup(pid);
 		}
-		if (!settled) {
-			settled = true;
-			clearTimeout(activeTimer);
-			resolve({
+	});
+	waitForWorkerExit(child).then(
+		({ code, signal }) => {
+			if (!settled) {
+				settled = true;
+				resolve({
+					error: {
+						message: truncateDiagnostics(`Compare worker exited unexpectedly (exit code: ${code}, signal: ${signal})\nstdout tail:\n${stdout.slice(-1000)}\nstderr tail:\n${stderr.slice(-1000)}`),
+					},
+				});
+			}
+		},
+		(error: Error) => {
+			settleImmediate({
 				error: {
-					message: truncateDiagnostics(`Compare worker exited unexpectedly (exit code: ${code}, signal: ${signal})\nstdout tail:\n${stdout.slice(-1000)}\nstderr tail:\n${stderr.slice(-1000)}`),
+					message: `Failed to spawn compare worker: ${error.message}`,
 				},
 			});
-		}
-	});
+		},
+	);
 });
 
 export type SourcemapComparisonResult = {

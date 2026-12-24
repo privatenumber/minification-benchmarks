@@ -1,3 +1,8 @@
+import type { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import type { WorkerMessage } from './worker.ts';
+
+const CLEANUP_GRACE_MS = 200;
 const activeProcesses = new Set<number>();
 
 export const killProcessGroup = (pid: number) => {
@@ -18,6 +23,43 @@ export const registerProcessGroup = (pid: number) => {
 
 export const unregisterProcessGroup = (pid: number) => {
 	activeProcesses.delete(pid);
+};
+
+const hasExited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
+
+export const shouldHandleWorkerMessage = (child: ChildProcess, message: WorkerMessage<unknown>) => {
+	if (!message || typeof message !== 'object') {
+		return false;
+	}
+	// Late progress messages must not restart timers or send commands to a dead worker.
+	return !hasExited(child) || message.type === 'done' || message.type === 'error';
+};
+
+export const waitForWorkerExit = async (child: ChildProcess) => {
+	// IPC can drain after exit, and descendants can hold output pipes open past disconnect.
+	await Promise.all([once(child, 'exit'), once(child, 'disconnect')]);
+	return {
+		code: child.exitCode,
+		signal: child.signalCode,
+	};
+};
+
+export const waitForChildCleanup = async (child: ChildProcess) => {
+	if (hasExited(child)) {
+		return;
+	}
+	const exited = once(child, 'exit', { signal: AbortSignal.timeout(CLEANUP_GRACE_MS) });
+	if (child.connected) {
+		child.disconnect();
+	}
+	try {
+		await exited;
+	} finally {
+		if (child.pid !== undefined) {
+			killProcessGroup(child.pid);
+			unregisterProcessGroup(child.pid);
+		}
+	}
 };
 
 process.on('exit', () => {

@@ -4,6 +4,7 @@ import spawn from 'nano-spawn';
 import { expect, test } from 'manten';
 import { getMinifier } from '@minification-benchmarks/minifiers';
 import { minifyWithSourcemap } from '../../compare/sourcemap-minifiers.ts';
+import { runNode } from '../utils/run-node.ts';
 
 const compareCliPath = fileURLToPath(new URL('../../compare/cli.ts', import.meta.url));
 
@@ -26,6 +27,43 @@ test('sourcemap generation preserves the configured minifier output', async () =
 		}
 	}
 });
+
+test('cold and warm runs use final IPC messages delivered after worker exit', async ({ signal }) => {
+	const runner = new URL('../../compare/run-compare.ts', import.meta.url);
+	const { stdout } = await runNode(`
+		import { ChildProcess } from 'node:child_process';
+		import { benchmarkCompareEntry } from ${JSON.stringify(runner.href)};
+
+		// Do not forward this --eval script to the workers.
+		process.execArgv = [];
+		const { emit } = ChildProcess.prototype;
+		ChildProcess.prototype.emit = function (event, ...args) {
+			if (event === 'message' && this.exitCode === null && ['done', 'error'].includes(args[0].type)) {
+				this.once('exit', () => emit.call(this, event, ...args));
+				return true;
+			}
+			return emit.call(this, event, ...args);
+		};
+
+		const run = async (warm, instance) => {
+			const { result } = await benchmarkCompareEntry({
+				artifact: 'react',
+				minifierName: 'esbuild',
+				minifierLabel: 'fixture',
+				minifierPath: '../../bench/tests/fixtures/ipc-minifier.ts',
+				instance,
+				runs: 1,
+				warmup: 0,
+				warm,
+				sourcemap: false,
+				skipValidation: true,
+			});
+			return result.data?.time ?? result.error.message;
+		};
+		console.log(JSON.stringify(await Promise.all([run(false, 'default'), run(true, 'fail')])));
+	`, signal);
+	expect(JSON.parse(stdout)).toStrictEqual([2, 'failed']);
+}, 10_000);
 
 test('bench-compare CLI runs cold A/B comparison with JSON output', async ({ signal }) => {
 	const { stdout } = await spawn(
