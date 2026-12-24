@@ -1,5 +1,6 @@
-import fs from 'fs/promises';
-import { randomUUID } from 'crypto';
+import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
+import path from 'node:path';
 import { readJsonFile } from '@minification-benchmarks/utils/read-json-file.ts';
 import { sortObjectKeys } from '@minification-benchmarks/utils/sort-object-keys.ts';
 import type { ArtifactLoaded } from '@minification-benchmarks/artifacts';
@@ -8,7 +9,7 @@ import type { BenchmarkResultWithRuns } from '@minification-benchmarks/bench/typ
 import type { Data, Artifact } from '../types.ts';
 import { sortArtifacts, sortMinifiers } from './sort.ts';
 
-const dataPath = new URL('data.json', import.meta.url).pathname;
+const dataPath = path.join(import.meta.dirname, 'data.json');
 
 export const data = await readJsonFile(dataPath).catch((error: NodeJS.ErrnoException) => {
 	if (error.code === 'ENOENT') {
@@ -28,13 +29,11 @@ export const saveData = async (
 		}
 	}
 
-	const temporaryPath = `${dataPath}.${randomUUID()}.tmp`;
-	try {
-		await fs.writeFile(temporaryPath, `${JSON.stringify(sortedData, null, '\t')}\n`);
-		await fs.rename(temporaryPath, dataPath);
-	} finally {
-		await fs.rm(temporaryPath, { force: true });
-	}
+	const temporaryPath = `${dataPath}.${crypto.randomUUID()}.tmp`;
+	await using cleanup = new AsyncDisposableStack();
+	cleanup.defer(() => fs.rm(temporaryPath, { force: true }));
+	await fs.writeFile(temporaryPath, `${JSON.stringify(sortedData, null, '\t')}\n`);
+	await fs.rename(temporaryPath, dataPath);
 };
 
 const getArtifact = (
@@ -53,35 +52,6 @@ const getMinifierName = (
 	minifier: MinifierLoaded,
 	minifierInstance: string,
 ) => minifier.name + (minifierInstance === 'default' ? '' : ` (${minifierInstance})`);
-
-const getMinifier = (
-	artifact: Artifact,
-	minifier: MinifierLoaded,
-	minifierInstance: string,
-) => {
-	const minifierName = getMinifierName(minifier, minifierInstance);
-	const foundMinifier = artifact.minified[minifierName];
-	return (
-		foundMinifier
-		&& foundMinifier.version === minifier.meta.version
-		&& foundMinifier.configHash === minifier.configHash
-		&& foundMinifier.node === process.version
-		&& !('error' in foundMinifier.result)
-	);
-};
-
-export const hasResults = (
-	artifact: ArtifactLoaded,
-	minifier: MinifierLoaded,
-	minifierInstance: string,
-) => {
-	const foundArtifact = getArtifact(artifact);
-	if (!foundArtifact) {
-		return false;
-	}
-
-	return Boolean(getMinifier(foundArtifact, minifier, minifierInstance));
-};
 
 export const saveResults = async (
 	artifact: ArtifactLoaded,

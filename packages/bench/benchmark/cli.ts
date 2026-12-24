@@ -53,6 +53,26 @@ const argv = cli({
 			description: 'Artifact name from lib/artifacts',
 		},
 
+		skipValidation: {
+			type: Boolean,
+			description: 'Skip pre-validation and post-validation',
+		},
+
+		output: {
+			type: String,
+			description: 'Write minified code to this path',
+		},
+
+		validate: {
+			type: Boolean,
+			description: 'Validate without minifying',
+		},
+
+		input: {
+			type: String,
+			description: 'Code to validate instead of the original artifact',
+		},
+
 		save: {
 			type: Boolean,
 			alias: 's',
@@ -64,11 +84,24 @@ const argv = cli({
 const {
 	minifier: minifierName,
 	artifact: artifactName,
+	skipValidation,
+	output,
+	validate,
+	input,
 	save,
 } = argv.flags;
 
 assert.ok(artifactName, 'Artifact must be passed in');
 const artifact = await loadArtifact(artifactName);
+
+if (validate) {
+	try {
+		await artifact.validate(input === undefined ? undefined : await fs.readFile(input, 'utf8'));
+	} catch (error) {
+		logError(error, input === undefined ? 'pre-validation' : 'post-validation');
+	}
+	process.exit(0);
+}
 
 assert.ok(minifierName, 'Minifier must be passed in');
 const minifier = await getMinifier(minifierName);
@@ -90,10 +123,12 @@ if (minifierInstances.length === 1) {
 	minifierInstance = minifier.instances[minifierInstanceName];
 }
 
-try {
-	await artifact.validate();
-} catch (error) {
-	logError(error, 'pre-validation');
+if (!skipValidation) {
+	try {
+		await artifact.validate();
+	} catch (error) {
+		logError(error, 'pre-validation');
+	}
 }
 
 const minified = await runMinifier(
@@ -103,10 +138,16 @@ const minified = await runMinifier(
 	artifact.fullFilePath,
 );
 
-try {
-	await artifact.validate(minified.code);
-} catch (error) {
-	logError(error, 'post-validation');
+if (!skipValidation) {
+	try {
+		await artifact.validate(minified.code);
+	} catch (error) {
+		logError(error, 'post-validation');
+	}
+}
+
+if (output !== undefined) {
+	await fs.writeFile(output, minified.code);
 }
 
 logResult(minified);

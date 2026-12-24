@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
+import path from 'node:path';
 import { expect, test } from 'manten';
 import { createFixture } from 'fs-fixture';
-import { data, hasResults } from '@minification-benchmarks/data';
-import { loadArtifact } from '@minification-benchmarks/artifacts';
-import { getMinifier } from '@minification-benchmarks/minifiers';
 import { Artifact } from '@minification-benchmarks/artifacts/utils/artifact.ts';
 import { SubprocessError } from 'nano-spawn';
 import type { BenchmarkResult } from '../../types.ts';
-import { parseBenchmarkProcessResult, runBenchmarkProcess } from '../../benchmark-all/benchmark.ts';
+import {
+	getMedian, parseBenchmarkProcessResult, runBenchmarkProcess, runValidation,
+} from '../../benchmark-all/benchmark.ts';
 import { runNode } from '../utils/run-node.ts';
 
 const successResult: BenchmarkResult = {
@@ -19,57 +19,40 @@ const successResult: BenchmarkResult = {
 	},
 };
 
-test('cache requires the current Node version and a successful result', async () => {
-	const artifact = await loadArtifact('react');
-	const minifier = await getMinifier('esbuild');
-	const original = data[artifact.name];
-	using cleanup = new DisposableStack();
-	cleanup.defer(() => {
-		if (original) {
-			data[artifact.name] = original;
-		} else {
-			delete data[artifact.name];
-		}
-	});
+test('median handles odd and even samples without sorting in place', () => {
+	const samples = [100, 2, 1];
+	expect(getMedian(samples)).toBe(2);
+	expect(getMedian([4, 2, 1, 3])).toBe(2.5);
+	expect(samples).toStrictEqual([100, 2, 1]);
+});
 
-	data[artifact.name] = {
-		version: artifact.packageJson.version!,
-		filePath: artifact.filePath,
-		size: artifact.size,
-		gzipSize: artifact.gzipSize,
-		minified: {
-			[minifier.name]: {
-				minifierPath: minifier.minifierPath!,
-				version: minifier.meta.version,
-				configHash: minifier.configHash!,
-				node: process.version,
-				result: { error: { message: 'protocol failure' } },
-			},
-		},
-	};
-	const cached = data[artifact.name].minified[minifier.name];
-	expect(hasResults(artifact, minifier, 'default')).toBe(false);
-	cached.result = { error: { message: 'timeout' } };
-	expect(hasResults(artifact, minifier, 'default')).toBe(false);
-	cached.result = {
-		error: {
-			message: 'failed',
-			stage: 'minification',
-		},
-	};
-	expect(hasResults(artifact, minifier, 'default')).toBe(false);
-	cached.result = {
-		data: {
-			...successResult.data,
-			runs: 2,
-		},
-	};
-	expect(hasResults(artifact, minifier, 'default')).toBe(true);
-	cached.node = 'v0.0.0';
-	expect(hasResults(artifact, minifier, 'default')).toBe(false);
-	cached.node = undefined as unknown as string;
-	expect(hasResults(artifact, minifier, 'default')).toBe(false);
-}, 5000);
+test('writes minified code without validation and validates it in a separate process', async () => {
+	const artifactModule = new URL('../../../artifacts/utils/artifact.ts', import.meta.url).href;
+	await using fixture = await createFixture({
+		'no-validation.mjs': `import { Artifact } from ${JSON.stringify(artifactModule)};
+			Artifact.prototype.validate = () => { throw new Error('Unexpected validation'); };`,
+		'broken.js': 'const =',
+	});
+	const outputPath = fixture.getPath('minified.js');
+	const result = await runBenchmarkProcess(process.execPath, [
+		'--import',
+		fixture.getPath('no-validation.mjs'),
+		path.join(import.meta.dirname, '../../benchmark/cli.ts'),
+		'--artifact',
+		'react',
+		'--minifier',
+		'esbuild',
+		'--skip-validation',
+		'--output',
+		outputPath,
+	], 10_000);
+	assert.ok('data' in result, JSON.stringify(result));
+	expect(Buffer.byteLength(await fixture.readFile('minified.js', 'utf8'))).toBe(result.data.minifiedBytes);
+	expect(await runValidation('react', outputPath)).toBe(undefined);
+	expect(await runValidation('react', fixture.getPath('broken.js'))).toMatchObject({
+		error: { stage: 'post-validation' },
+	});
+}, 15_000);
 
 test('validates an empty string rather than substituting original code', async () => {
 	const artifact = new Artifact({

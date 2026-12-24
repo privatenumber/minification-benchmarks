@@ -3,11 +3,17 @@ name: Benchmark
 on:
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      force:
+        type: boolean
+        default: false
+        description: Re-run the full benchmark matrix even when cached inputs match
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
 
     # Declaring permissions resets every unlisted configurable permission to
@@ -66,23 +72,24 @@ jobs:
           # as automation
           git config user.email github-actions@github.com
 
-      # Renovate recreates its branches from the base branch, discarding the
-      # generated results commit. Cache data.json so the benchmark only re-runs
-      # measurements whose inputs changed.
+      # Cache by benchmark inputs so non-benchmark PRs can skip pnpm bench-all.
+      # Input changes rerun the full matrix on one runner without mixing timings across VMs.
       - name: Restore benchmark results
         id: benchmark-cache
+        if: inputs.force != true
         uses: actions/cache/restore@v6
         with:
           path: packages/data/data/data.json
-          key: benchmark-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'packages/minifiers/composer.lock', 'packages/data/data/data.json') }}
+          key: benchmark-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'packages/minifiers/composer.lock', 'packages/minifiers/minifiers/**', 'packages/minifiers/utils/**', 'packages/artifacts/artifacts/**', 'packages/artifacts/utils/**', 'packages/bench/benchmark/**', 'packages/bench/benchmark-all/**', 'packages/utils/**', 'packages/data/data/index.ts') }}
 
       - name: Benchmark
+        if: inputs.force == true || steps.benchmark-cache.outputs.cache-hit != 'true'
         run: pnpm bench-all
 
       # Save before committing so the results survive failures in the
       # commit or report steps
       - name: Save benchmark results
-        if: steps.benchmark-cache.outputs.cache-hit != 'true'
+        if: inputs.force != true && steps.benchmark-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: packages/data/data/data.json
