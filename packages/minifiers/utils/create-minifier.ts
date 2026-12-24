@@ -94,20 +94,21 @@ export const measureMinifier = async (
 ): Promise<MinifiedResult> => {
 	await minifier.setup?.();
 
-	try {
-		const startTime = process.hrtime();
-		const code = await instance(minifySubject);
-		const elapsed = process.hrtime(startTime);
-
-		if (code === '') {
-			throw new Error('Empty output');
-		}
-
-		return {
-			code,
-			time: (elapsed[0] * 1000) + (elapsed[1] / 1e6),
-		};
-	} finally {
-		await minifier.teardown?.();
+	await using stack = new AsyncDisposableStack();
+	if (minifier.teardown) {
+		stack.defer(() => minifier.teardown!());
 	}
+
+	const startTime = performance.now();
+	const code = await instance(minifySubject);
+	const time = performance.now() - startTime;
+
+	if (code === '') {
+		throw new Error('Empty output');
+	}
+
+	return {
+		code,
+		time,
+	};
 };

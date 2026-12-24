@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { readPackageUp, type NormalizedPackageJson } from 'read-pkg-up';
 import { getSize, getGzipSize } from '@minification-benchmarks/utils/get-size.ts';
 import { unpreserveComments } from './unpreserve-comments.ts';
@@ -26,13 +25,13 @@ const readPublicPackageUp = async (cwd: string) => {
 	return packageFound!.packageJson;
 };
 
-const nodeModulesPath = fileURLToPath(new URL('../node_modules', import.meta.url));
-const unpreserveCommentsUrl = new URL('unpreserve-comments.ts', import.meta.url);
+const nodeModulesPath = path.join(import.meta.dirname, '../node_modules');
+const unpreserveCommentsPath = path.join(import.meta.dirname, 'unpreserve-comments.ts');
 
 let unpreserveCommentsVersionHashPromise: Promise<string> | undefined;
 const getUnpreserveCommentsVersionHash = () => {
-	unpreserveCommentsVersionHashPromise ??= fs.readFile(unpreserveCommentsUrl).then(
-		source => crypto.createHash('sha256').update(source).digest('hex'),
+	unpreserveCommentsVersionHashPromise ??= fs.readFile(unpreserveCommentsPath).then(
+		source => crypto.hash('sha256', source),
 	);
 	return unpreserveCommentsVersionHashPromise;
 };
@@ -87,13 +86,7 @@ export class Artifact {
 			getUnpreserveCommentsVersionHash(),
 		]);
 
-		const contentHash = crypto
-			.createHash('sha256')
-			.update(versionHash)
-			.update('\0')
-			.update(originalCode)
-			.digest('hex')
-			.slice(0, 12);
+		const contentHash = crypto.hash('sha256', `${versionHash}\0${originalCode}`).slice(0, 12);
 
 		// For minifiers like Google Closure that read from path
 		const extension = path.extname(sourceFilePath); // e.g. ".js"
@@ -116,12 +109,10 @@ export class Artifact {
 				this.fullFilePath = sourceFilePath;
 			} else {
 				const temporaryPath = `${strippedFilePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-				try {
-					await fs.writeFile(temporaryPath, code);
-					await fs.rename(temporaryPath, strippedFilePath);
-				} finally {
-					await fs.rm(temporaryPath, { force: true });
-				}
+				await using cleanup = new AsyncDisposableStack();
+				cleanup.defer(() => fs.rm(temporaryPath, { force: true }));
+				await fs.writeFile(temporaryPath, code);
+				await fs.rename(temporaryPath, strippedFilePath);
 				this.#sidecarFilePath = strippedFilePath;
 				this.fullFilePath = strippedFilePath;
 			}

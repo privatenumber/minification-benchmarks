@@ -90,27 +90,27 @@ test('runs teardown when minification throws', async () => {
 
 // Composer-backed minifiers are not covered here: CI runs tests without `composer install`
 test('loads local metadata without fetch', async () => {
+	using stack = new DisposableStack();
 	const originalFetch = globalThis.fetch;
+	stack.defer(() => {
+		globalThis.fetch = originalFetch;
+	});
 	globalThis.fetch = () => {
 		throw new Error('unexpected fetch');
 	};
-	try {
-		const esbuild = await getMinifier('esbuild');
-		expect(esbuild.meta.name).toBe('esbuild');
-		const wrapper = await fs.readFile(new URL('../../minifiers/esbuild.ts', import.meta.url));
-		const createMinifierFile = await fs.readFile(new URL('../../utils/create-minifier.ts', import.meta.url));
-		const runner = await fs.readFile(new URL('../../utils/run-minifier.ts', import.meta.url));
-		const hash = crypto
-			.createHash('sha256')
-			.update(wrapper)
-			.update('\0utils/create-minifier.ts\0')
-			.update(createMinifierFile)
-			.update('\0utils/run-minifier.ts\0')
-			.update(runner);
-		expect(esbuild.configHash).toBe(hash.digest('hex').slice(0, 10));
-	} finally {
-		globalThis.fetch = originalFetch;
-	}
+	const esbuild = await getMinifier('esbuild');
+	expect(esbuild.meta.name).toBe('esbuild');
+	const wrapper = await fs.readFile(new URL('../../minifiers/esbuild.ts', import.meta.url));
+	const createMinifierFile = await fs.readFile(new URL('../../utils/create-minifier.ts', import.meta.url));
+	const runner = await fs.readFile(new URL('../../utils/run-minifier.ts', import.meta.url));
+	const hash = crypto
+		.createHash('sha256')
+		.update(wrapper)
+		.update('\0utils/create-minifier.ts\0')
+		.update(createMinifierFile)
+		.update('\0utils/run-minifier.ts\0')
+		.update(runner);
+	expect(esbuild.configHash).toBe(hash.digest('hex').slice(0, 10));
 });
 
 test('bun preserves process.env.NODE_ENV checks instead of inlining them', async () => {

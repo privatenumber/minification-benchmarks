@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { createMinifier } from '../utils/create-minifier.ts';
 import { runMinifier } from '../utils/run-minifier.ts';
 
-const executable = fileURLToPath(new URL('../node_modules/.bin/cminify', import.meta.url));
+const executable = path.join(import.meta.dirname, '../node_modules/.bin/cminify');
 
 export default createMinifier(
 	'@cminify/cminify-linux-x64',

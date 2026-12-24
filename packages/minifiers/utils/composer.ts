@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { findUp } from 'find-up';
 import { readJsonFile } from '@minification-benchmarks/utils/read-json-file.ts';
 import type { MetaData } from './create-minifier.ts';
@@ -22,7 +22,7 @@ export const loadComposerInstalled = async (
 	const composerInstalledPath = await findUp(
 		'vendor/composer/installed.json',
 		{
-			cwd: fileURLToPath(new URL('..', import.meta.url)),
+			cwd: path.join(import.meta.dirname, '..'),
 		},
 	);
 

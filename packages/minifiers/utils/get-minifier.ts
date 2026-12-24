@@ -36,9 +36,9 @@ const loadMinifierByPath = async (
 		}
 		hash
 			.update('\0utils/create-minifier.ts\0')
-			.update(await fs.readFile(new URL('create-minifier.ts', import.meta.url)))
+			.update(await fs.readFile(path.join(import.meta.dirname, 'create-minifier.ts')))
 			.update('\0utils/run-minifier.ts\0')
-			.update(await fs.readFile(new URL('run-minifier.ts', import.meta.url)));
+			.update(await fs.readFile(path.join(import.meta.dirname, 'run-minifier.ts')));
 		const configHash = hash.digest('hex').slice(0, 10);
 
 		const minifierModule = await import(fullMinifierPath);

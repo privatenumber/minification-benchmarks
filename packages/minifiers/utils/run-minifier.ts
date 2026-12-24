@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { text } from 'node:stream/consumers';
 
 const formatCommand = (
 	command: string,
@@ -13,62 +15,49 @@ export const runMinifier = async (
 	options: {
 		input?: string;
 	} = {},
-) => await new Promise<string>((resolve, reject) => {
+) => {
 	const child = spawn(command, args, {
 		stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
 	});
 
-	const stdoutChunks: Buffer[] = [];
-	const stderrChunks: Buffer[] = [];
-	let settled = false;
-
-	const finishError = (error: Error) => {
-		if (!settled) {
-			settled = true;
-			reject(error);
-		}
-	};
-
-	child.stdout?.on('data', (chunk: Buffer) => {
-		stdoutChunks.push(chunk);
-	});
-
-	child.stderr?.on('data', (chunk: Buffer) => {
-		stderrChunks.push(chunk);
-	});
+	const closePromise = once(child, 'close');
+	const stdoutPromise = text(child.stdout!);
+	const stderrPromise = text(child.stderr!);
 
 	if (options.input !== undefined && child.stdin) {
 		child.stdin.on('error', (error: NodeJS.ErrnoException) => {
 			// Ignore expected EPIPE / premature close if the subprocess exits before consuming all stdin.
 			if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
-				finishError(error);
+				child.emit('error', error);
 			}
 		});
 		child.stdin.end(options.input);
 	}
 
-	child.on('error', (error) => {
-		const commandLine = formatCommand(command, args);
-		finishError(new Error(`Command failed: ${commandLine}\n${error.message}`, { cause: error }));
-	});
+	const commandLine = formatCommand(command, args);
+	let exitCode: number | null;
+	let signal: NodeJS.Signals | null;
+	let stdout: string;
+	let stderr: string;
 
-	child.on('close', (exitCode, signal) => {
-		if (settled) {
-			return;
-		}
-		settled = true;
+	try {
+		[[exitCode, signal], stdout, stderr] = await Promise.all([
+			closePromise,
+			stdoutPromise,
+			stderrPromise,
+		]);
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		throw new Error(`Command failed: ${commandLine}\n${message}`, { cause: error });
+	}
 
-		if (exitCode === 0 && signal === null) {
-			resolve(Buffer.concat(stdoutChunks).toString('utf8'));
-			return;
-		}
+	if (exitCode === 0 && signal === null) {
+		return stdout;
+	}
 
-		const stderr = Buffer.concat(stderrChunks).toString('utf8').trimEnd();
-		const commandLine = formatCommand(command, args);
-		const summary = signal === null
-			? `Command failed with exit code ${exitCode}: ${commandLine}`
-			: `Command was terminated with ${signal}: ${commandLine}`;
+	const summary = signal === null
+		? `Command failed with exit code ${exitCode}: ${commandLine}`
+		: `Command was terminated with ${signal}: ${commandLine}`;
 
-		reject(new Error([stderr, summary].filter(Boolean).join('\n')));
-	});
-});
+	throw new Error([stderr.trimEnd(), summary].filter(Boolean).join('\n'));
+};

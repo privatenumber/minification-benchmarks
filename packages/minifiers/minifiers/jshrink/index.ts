@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { createMinifier } from '../../utils/create-minifier.ts';
 import { runMinifier } from '../../utils/run-minifier.ts';
 
-const jshrinkPath = fileURLToPath(new URL('jshrink.php', import.meta.url));
+const jshrinkPath = path.join(import.meta.dirname, 'jshrink.php');
 
 export default createMinifier(
 	'tedivm/jshrink',
