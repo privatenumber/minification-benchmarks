@@ -1,9 +1,7 @@
-import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import os from 'node:os';
-import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from 'manten';
+import { createFixture } from 'fs-fixture';
 import { data, hasResults } from '@minification-benchmarks/data';
 import { loadArtifact } from '@minification-benchmarks/artifacts';
 import { getMinifier } from '@minification-benchmarks/minifiers';
@@ -241,18 +239,18 @@ test('result lines follow output without a trailing newline', async ({ signal })
 }, 5000);
 
 test('cleans up descendants after the group leader exits', async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'benchmark-exit-'));
-	const started = path.join(directory, 'started');
+	await using fixture = await createFixture();
+	const started = fixture.getPath('started');
 	let pid: number | undefined;
 	try {
 		const parent = `const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio:'ignore'}); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); console.error(JSON.stringify({error:{message:'failed'}})); process.exit(1)`;
 		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 2000);
-		pid = Number(await fs.readFile(started, 'utf8'));
+		pid = Number(await fixture.readFile('started', 'utf8'));
 		expect(result).toStrictEqual({ error: { message: 'failed' } });
 		await delay(100);
 		assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
 	} finally {
-		pid ??= Number(await fs.readFile(started, 'utf8').catch(() => '0'));
+		pid ??= Number(await fixture.readFile('started', 'utf8').catch(() => '0'));
 		if (pid) {
 			try {
 				process.kill(pid, 'SIGKILL');
@@ -260,27 +258,23 @@ test('cleans up descendants after the group leader exits', async () => {
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
 	}
 }, 5000);
 
 test('timeout does not wait for escaped descendants holding output pipes', async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'benchmark-escaped-'));
-	const started = path.join(directory, 'started');
+	await using fixture = await createFixture();
+	const started = fixture.getPath('started');
 	let pid: number | undefined;
 	try {
 		const grandchild = 'setInterval(() => {}, 1000)';
 		const parent = `const child = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { detached: true, stdio: ['ignore', 1, 2] }); require('fs').writeFileSync(${JSON.stringify(started)}, String(child.pid)); setInterval(() => {}, 1000)`;
 		const start = Date.now();
 		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
-		pid = Number(await fs.readFile(started, 'utf8'));
+		pid = Number(await fixture.readFile('started', 'utf8'));
 		expect(result).toStrictEqual({ error: { message: 'timeout' } });
 		expect(Date.now() - start).toBeLessThan(2000);
 	} finally {
-		pid ??= Number(await fs.readFile(started, 'utf8').catch(() => '0'));
+		pid ??= Number(await fixture.readFile('started', 'utf8').catch(() => '0'));
 		if (pid) {
 			try {
 				process.kill(-pid, 'SIGKILL');
@@ -288,23 +282,19 @@ test('timeout does not wait for escaped descendants holding output pipes', async
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
 	}
 }, 5000);
 
 test('timeout kills descendant processes', async () => {
-	const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'benchmark-timeout-'));
-	const started = path.join(directory, 'started');
+	await using fixture = await createFixture();
+	const started = fixture.getPath('started');
 	let pid: number | undefined;
 	try {
 		const grandchild = `require('fs').writeFileSync(${JSON.stringify(started)}, String(process.pid)); setInterval(() => {}, 1000)`;
 		const parent = `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
 		const result = await runBenchmarkProcess(process.execPath, ['-e', parent], 700);
 		expect(result).toStrictEqual({ error: { message: 'timeout' } });
-		pid = Number(await fs.readFile(started, 'utf8'));
+		pid = Number(await fixture.readFile('started', 'utf8'));
 		await delay(100);
 		assert.throws(() => process.kill(pid!, 0), { code: 'ESRCH' });
 	} finally {
@@ -315,10 +305,6 @@ test('timeout kills descendant processes', async () => {
 				assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
 			}
 		}
-		await fs.rm(directory, {
-			recursive: true,
-			force: true,
-		});
 	}
 }, 5000);
 
