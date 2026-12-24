@@ -21,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@types/uglify-js": "^3.17.0",
+		"fs-fixture": "^2.16.2",
 		"manten": "^2.0.2",
 		"type-fest": "^4.15.0"
 	}

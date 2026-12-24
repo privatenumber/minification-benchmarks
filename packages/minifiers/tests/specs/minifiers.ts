@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { expect, test } from 'manten';
+import { createFixture } from 'fs-fixture';
 import { getMinifier } from '../../index.ts';
 import { runMinifier } from '../../utils/run-minifier.ts';
 
@@ -41,4 +42,17 @@ test('loads local metadata without fetch', async () => {
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
+});
+
+test('bun preserves process.env.NODE_ENV checks instead of inlining them', async () => {
+	const bun = await getMinifier('bun');
+	await using fixture = await createFixture({
+		'input.js': 'if (process.env.NODE_ENV !== "production") { exports.ok = true; }\n',
+	});
+	const output = await bun.instances.default({
+		code: '',
+		filePath: fixture.getPath('input.js'),
+	});
+	expect(output).toContain('process.env.NODE_ENV');
+	expect(output).toContain('exports.ok');
 });
