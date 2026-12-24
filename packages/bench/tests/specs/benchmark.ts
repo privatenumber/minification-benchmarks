@@ -88,6 +88,34 @@ test('validates an empty string rather than substituting original code', async (
 	expect(receivedExports).toStrictEqual({});
 }, 5000);
 
+test('importing the DOM helper before React does not keep validation alive', async ({ signal }) => {
+	await runNode(`
+		import assert from 'node:assert/strict';
+		import '@minification-benchmarks/artifacts/utils/dom.ts';
+		import { loadArtifact } from '@minification-benchmarks/artifacts';
+
+		assert.equal(typeof window, 'undefined');
+		const react = await loadArtifact('react');
+		await react.validate();
+		const firstDocument = document;
+		await react.validate();
+		assert.equal(document, firstDocument);
+		assert.equal(document.body.innerHTML, '');
+	`, signal);
+}, 10_000);
+
+test('loads jQuery in the DOM without putting later React imports in browser mode', async ({ signal }) => {
+	await runNode(`
+		import assert from 'node:assert/strict';
+		import { loadArtifact } from '@minification-benchmarks/artifacts';
+		const jquery = await loadArtifact('jquery');
+		await jquery.validate();
+		assert.equal(typeof window, 'undefined');
+		const react = await loadArtifact('react');
+		await react.validate();
+	`, signal);
+}, 10_000);
+
 /* eslint-disable no-console */
 test('blocks all console levels during validation and restores them on failure', async () => {
 	const artifact = new Artifact({

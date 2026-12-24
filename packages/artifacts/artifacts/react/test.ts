@@ -2,10 +2,6 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-// Load react-dom (and its scheduler) before dom.ts initializes JSDOM so
-// React 17's scheduler does not open a ref'd MessageChannel port that keeps
-// the Node event loop alive after validation finishes.
-import 'react-dom';
 import type react from 'react';
 import type reactDom from 'react-dom';
 import { defineTest } from '../../utils/define-test.ts';
