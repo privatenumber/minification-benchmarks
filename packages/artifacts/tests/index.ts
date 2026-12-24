@@ -1,6 +1,6 @@
 import { describe } from 'manten';
 
-describe('artifacts', async () => {
-	await import('./specs/unpreserve-comments.ts');
-	await import('./specs/artifact.ts');
+describe('artifacts', () => {
+	import('./specs/unpreserve-comments.ts');
+	import('./specs/artifact.ts');
 });
