@@ -1,4 +1,5 @@
-import path from 'path';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { findUp } from 'find-up';
 import type { PackageJson } from 'type-fest';
 import { readJsonFile } from '@minification-benchmarks/utils/read-json-file.ts';
@@ -10,7 +11,7 @@ export const loadPackageJson = async (
 	const packageJsonPath = await findUp(
 		path.join('node_modules'!, packageName, 'package.json'),
 		{
-			cwd: new URL('..', import.meta.url).pathname,
+			cwd: fileURLToPath(new URL('..', import.meta.url)),
 		},
 	);
 

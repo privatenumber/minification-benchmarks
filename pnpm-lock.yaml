@@ -252,6 +252,9 @@ importers:
       '@types/uglify-js':
         specifier: ^3.17.0
         version: 3.17.5
+      fs-fixture:
+        specifier: ^2.16.2
+        version: 2.16.2
       manten:
         specifier: ^2.0.2
         version: 2.0.2
@@ -2487,6 +2490,10 @@ packages:
   format@0.2.2:
     resolution: {integrity: sha512-wzsgA6WOq+09wrU1tsJ09udeR/YZRaeArL9e1wPbFg3GG2yDnC2ldKpxs4xunpFF9DgqCqOIra3bc1HWrJ37Ww==}
     engines: {node: '>=0.4.x'}
+
+  fs-fixture@2.16.2:
+    resolution: {integrity: sha512-X0IYcTb6cZt42nlVZEk0cvFdITmlqhkxxfjqMZyUkApvRrDa7HORInQ9EEU29SM2nlJ33eB47H7pos/hbzgz+w==}
+    engines: {node: '>=18.0.0'}
 
   fs-monkey@1.1.0:
     resolution: {integrity: sha512-QMUezzXWII9EV5aTFXW1UBVUO77wYPpjqIF8/AviUCThNeSYZykpoTixUeaNNBwmCev0AMDWMAni+f8Hxb1IFw==}
@@ -6775,6 +6782,8 @@ snapshots:
       mime-types: 2.1.35
 
   format@0.2.2: {}
+
+  fs-fixture@2.16.2: {}
 
   fs-monkey@1.1.0: {}
 
