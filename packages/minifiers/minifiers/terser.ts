@@ -4,9 +4,10 @@ import { createMinifier } from '../utils/create-minifier.ts';
 export default createMinifier(
 	'terser',
 	{
-		default: async ({ code }) => {
+		default: async ({ code, format }) => {
 			const minified = await minify(code, {
 				ecma: 2024,
+				module: format === 'esm',
 				sourceMap: false,
 				output: {
 					comments: false,
@@ -15,9 +16,10 @@ export default createMinifier(
 
 			return minified.code!;
 		},
-		'no compress': async ({ code }) => {
+		'no compress': async ({ code, format }) => {
 			const minified = await minify(code, {
 				ecma: 2024,
+				module: format === 'esm',
 				sourceMap: false,
 				output: {
 					comments: false,

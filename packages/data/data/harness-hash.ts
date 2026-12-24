@@ -24,6 +24,7 @@ const harnessFiles = [
 	'artifacts/utils/block-console.ts',
 	'artifacts/utils/define-test.ts',
 	'artifacts/utils/dom.ts',
+	'artifacts/utils/import-string.ts',
 	'artifacts/utils/load-artifact.ts',
 	'artifacts/utils/require-string.ts',
 	'artifacts/utils/unpreserve-comments.ts',

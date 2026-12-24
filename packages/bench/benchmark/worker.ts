@@ -116,6 +116,7 @@ const measure = async <Result extends WorkerOutput>(
 			input: {
 				code: artifact.code,
 				filePath: artifact.fullFilePath,
+				format: artifact.format,
 			},
 		});
 		if (!('error' in result) && minifier.executionModel === 'in-process') {

@@ -10,3 +10,7 @@ await describe('benchmark', async () => {
 await describe('bench-compare', async () => {
 	await import('./specs/compare.ts');
 });
+
+await describe('ESM artifacts', async () => {
+	await import('./specs/esm-artifacts.ts');
+});

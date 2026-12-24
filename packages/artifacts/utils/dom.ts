@@ -7,6 +7,7 @@ export const withDomContainer = async (
 ) => {
 	// React 17's scheduler keeps Node alive with a MessagePort if it sees window at import time.
 	const originalWindow = globalThis.window;
+	const originalSvgElement = globalThis.SVGElement;
 	if (domWindow) {
 		globalThis.window = domWindow;
 	} else {
@@ -14,6 +15,8 @@ export const withDomContainer = async (
 		domWindow = globalThis.window;
 	}
 
+	// jsdom-global omits SVGElement, which Vue 3 checks when mounting.
+	globalThis.SVGElement = globalThis.window.SVGElement;
 	document.body.innerHTML = '';
 	const container = document.createElement('div');
 	document.body.append(container);
@@ -21,6 +24,7 @@ export const withDomContainer = async (
 		await run(container);
 	} finally {
 		document.body.innerHTML = '';
+		globalThis.SVGElement = originalSvgElement;
 		globalThis.window = originalWindow;
 	}
 };

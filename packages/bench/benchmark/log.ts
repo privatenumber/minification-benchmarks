@@ -25,7 +25,12 @@ export const formatBenchmarkError = (
 		message: truncateDiagnostics(message.replaceAll(cwd, '')),
 	};
 	if (thrown instanceof Error && thrown.stack) {
-		error.stack = truncateDiagnostics(thrown.stack.replaceAll(cwd, ''));
+		// V8 prepends the complete diagnostic to the stack, even for multiline compiler errors.
+		const header = `${thrown.name}: ${message}`;
+		const stack = thrown.stack.startsWith(`${header}\n`)
+			? thrown.name + thrown.stack.slice(header.length)
+			: thrown.stack;
+		error.stack = truncateDiagnostics(stack.replaceAll(cwd, ''));
 	}
 
 	if (stage) {

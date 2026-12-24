@@ -5,11 +5,11 @@ import { createMinifier } from '../utils/create-minifier.ts';
 export default createMinifier(
 	'uglify-js',
 	{
-		default: ({ code }) => {
+		default: ({ code, format }) => {
 			// UglifyJS defaults `module` to true when omitted, which assumes strict ES
 			// module semantics and strips top-level `"use strict";` from CJS/UMD scripts.
 			const minified = UglifyJs.minify(code, {
-				module: false,
+				module: format === 'esm',
 				sourceMap: false,
 			});
 
@@ -17,9 +17,9 @@ export default createMinifier(
 
 			return minified.code;
 		},
-		'no compress': ({ code }) => {
+		'no compress': ({ code, format }) => {
 			const minified = UglifyJs.minify(code, {
-				module: false,
+				module: format === 'esm',
 				sourceMap: false,
 				compress: false,
 			});

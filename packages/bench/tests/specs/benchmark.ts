@@ -50,7 +50,15 @@ test('bounds verbose errors and stacks without splitting UTF-8 or losing the sum
 	expect(error.stage).toBe('minification');
 	expect(error.message.startsWith('first diagnostic')).toBe(true);
 	expect(error.message.endsWith('last diagnostic')).toBe(true);
-	for (const field of [error.message, error.stack!, formatBenchmarkError(message).message]) {
+	expect(error.stack).toContain('at ');
+	expect(error.stack).not.toContain('first diagnostic');
+	const customStack = new Error('short message');
+	customStack.stack = message;
+	for (const field of [
+		error.message,
+		formatBenchmarkError(customStack).stack!,
+		formatBenchmarkError(message).message,
+	]) {
 		expect(Buffer.byteLength(field)).toBeLessThanOrEqual(4096);
 		expect(field).toMatch(/\d+ bytes omitted/);
 		expect(field).not.toContain('\uFFFD');
@@ -64,6 +72,7 @@ test('bounds verbose errors and stacks without splitting UTF-8 or losing the sum
 	const parsed = parseBenchmarkProcessResult(child);
 	assert.ok('error' in parsed);
 	expect(parsed.error.message).toBe(error.message);
+	expect(Buffer.byteLength(JSON.stringify(parsed))).toBeLessThan(5 * 1024);
 });
 
 test('cache requires current Node, hashes, runs, and a successful result', async () => {
@@ -120,6 +129,14 @@ test('cache requires current Node, hashes, runs, and a successful result', async
 		};
 		expect(hasResults(artifact, minifier, 'default', { runs: 5 })).toBe(true);
 		expect(hasMatchingInputs(artifact, minifier, 'default', { runs: 5 })).toBe(true);
+
+		// Legacy entries without a format are CJS only.
+		cachedArtifact.format = 'esm';
+		expect(hasResults(artifact, minifier, 'default')).toBe(false);
+		expect(hasMatchingInputs(artifact, minifier, 'default')).toBe(false);
+		cachedArtifact.format = 'cjs';
+		expect(hasResults(artifact, minifier, 'default')).toBe(true);
+		expect(hasMatchingInputs(artifact, minifier, 'default')).toBe(true);
 
 		cachedArtifact.package = 'different-package';
 		expect(hasResults(artifact, minifier, 'default')).toBe(false);
@@ -209,13 +226,17 @@ test('importing the DOM helper before React does not keep validation alive', asy
 	`, signal);
 }, 10_000);
 
-test('loads jQuery in the DOM without putting later React imports in browser mode', async ({ signal }) => {
+test('loads jQuery and Vue 3 in the DOM without putting later React imports in browser mode', async ({ signal }) => {
 	await runNode(`
 		import assert from 'node:assert/strict';
 		import { loadArtifact } from '@minification-benchmarks/artifacts';
 		const jquery = await loadArtifact('jquery');
 		await jquery.validate();
 		assert.equal(typeof window, 'undefined');
+		const vue = await loadArtifact('vue3');
+		await vue.validate();
+		assert.equal(typeof window, 'undefined');
+		assert.equal(document.body.innerHTML, '');
 		const react = await loadArtifact('react');
 		await react.validate();
 	`, signal);

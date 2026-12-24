@@ -14,11 +14,16 @@ import { unpreserveComments } from './unpreserve-comments.ts';
 import type { Test } from './define-test.ts';
 import { withDomContainer } from './dom.ts';
 import { requireString } from './require-string.ts';
+import { importString } from './import-string.ts';
 import { blockConsole } from './block-console.ts';
+
+export type ArtifactFormat = 'cjs' | 'esm';
 
 type ArtifactMeta = {
 	package: string;
+	packageDirectory?: string;
 	filePath: string;
+	format?: ArtifactFormat;
 };
 
 const readPublicPackageUp = async (cwd: string) => {
@@ -44,6 +49,8 @@ const getUnpreserveCommentsVersionHash = () => {
 
 export class Artifact {
 	meta: ArtifactMeta;
+
+	format: ArtifactFormat;
 
 	filePath: string;
 
@@ -78,8 +85,13 @@ export class Artifact {
 		meta: ArtifactMeta,
 	) {
 		this.meta = meta;
+		this.format = meta.format ?? 'cjs';
 		this.filePath = meta.filePath;
-		this.fullFilePath = path.join(nodeModulesPath, meta.package, this.filePath);
+		this.fullFilePath = path.join(
+			nodeModulesPath,
+			meta.packageDirectory ?? meta.package,
+			this.filePath,
+		);
 	}
 
 	// Compressed sizes and content hash are computed lazily so benchmark child
@@ -205,14 +217,15 @@ export class Artifact {
 
 		assert.ok(this.loadTest, `No test for ${this.meta.package}`);
 		const test = await this.loadTest();
+		const evaluate = () => (this.format === 'esm' ? importString(code) : requireString(code));
 
 		const privateConsole = blockConsole();
 		try {
 			if ('runWithDom' in test) {
 				// Bundles such as jQuery and Vue detect the browser while loading.
-				await withDomContainer(container => test.runWithDom(requireString(code), container));
+				await withDomContainer(async container => test.runWithDom(await evaluate(), container));
 			} else {
-				await test.run(requireString(code));
+				await test.run(await evaluate());
 			}
 		} finally {
 			privateConsole.restore();
