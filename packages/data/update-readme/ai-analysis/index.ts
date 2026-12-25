@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { generateText } from 'ai';
+import md from 'md-pen';
 import type { MinifierLoaded } from '@minification-benchmarks/minifiers';
 import { getChampion, type AnalyzedData } from '../analyzed-data.ts';
 import { getMessage } from './get-message.ts';
@@ -26,8 +28,7 @@ export const getAnalysisPrompt = async (
 	data: AnalyzedData,
 ) => {
 	const todaysDate = `Today's date is ${new Date().toISOString().split('T')[0]}`;
-	const systemPromptPath = new URL('system-prompt.txt', import.meta.url);
-	const systemPrompt = await fs.readFile(systemPromptPath.pathname, 'utf8');
+	const systemPrompt = await fs.readFile(path.join(import.meta.dirname, 'system-prompt.txt'), 'utf8');
 	const message = getMessage(minifiers, publishDates, data);
 	return {
 		instructions: `${todaysDate}\n\n${systemPrompt}`,
@@ -59,11 +60,11 @@ export const getAiAnalysis = async (
 	});
 	const { champion } = getChampion(data);
 	const headline = champion
-		? `**Champion: ${champion.name}**, with ${champion.wins} of ${data.length} round wins by the ranking above.\n\n`
+		? `${md.bold(`Champion: ${champion.name}`)}, with ${champion.wins} of ${data.length} round wins by the ranking above.\n\n`
 		: '';
 
 	return {
 		systemPrompt: `${instructions}\n\n${prompt}`,
-		analysis: headline + text.replaceAll('\n---\n', ''),
+		analysis: headline + text.replaceAll(`\n${md.hr()}\n`, ''),
 	};
 };

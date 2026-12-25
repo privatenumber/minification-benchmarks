@@ -8,11 +8,8 @@ The README ends with commentary written by a language model. This note records h
 
 - **Model:** `glm-5.3` through the OpenCode Go endpoint `https://opencode.ai/zen/go/v1`, called with the AI SDK's `generateText()` and temperature 0. No seed is set.
 - **System prompt:** [`ai-analysis/system-prompt.txt`](../../packages/data/update-readme/ai-analysis/system-prompt.txt), prefixed with today's date.
-- **User message:** built by `getMessage()` in [`ai-analysis/get-message.ts`](../../packages/data/update-readme/ai-analysis/get-message.ts) from the benchmark data. It has four sections:
-  - the minifier versions;
-  - the benchmark's champion and runner-up by round wins;
-  - per-artifact "rounds" listing the best gzip, fastest, most balanced and an honorable mention;
-  - minifiers eliminated by a non-timeout failure.
+- **User message:** [`getMessage()`](../../packages/data/update-readme/ai-analysis/get-message.ts) supplies minifier versions, the scoring method, and eligible champion and runner-up.
+  Each artifact has a complete table of ranks, measurements, scores, and statuses. Timeouts are noted separately from the full list of hard failures grouped by minifier.
 - **Missing key:** in CI, `getAiAnalysis()` throws without `OPENCODE_GO_API_KEY`. Elsewhere it logs "Skipping AI analysis" and returns nothing. `comment-mark` leaves the `aiAnalysis` and `aiSystemPrompt` regions unchanged, so the rest of the README can update while the commentary still describes older data.
 - **Published input:** the README embeds the full system prompt and message in the `aiSystemPrompt` region, so every published analysis can be traced to its exact input.
 
@@ -70,9 +67,9 @@ Consequences:
 
 ## Champion selection
 
-The benchmark selects the champion in [`analyzed-data.ts`](../../packages/data/update-readme/analyzed-data.ts), not through the model. A minifier that never completed a round, such as one that timed out on every artifact, is also left out of the standings. A minifier is eliminated from the standings if it has any non-timeout error in any artifact. Each artifact is one equally weighted round. Every successful minifier tied for the best score wins that round. The champion has the most round wins. Ties are broken by the lowest mean 1-based rank across artifacts where the minifier appears, then by name in ascending order using direct string comparison. Equal scores share the rank of the first entry with that score.
+[`analyzed-data.ts`](../../packages/data/update-readme/analyzed-data.ts) selects the champion from minifiers that completed every artifact. Each artifact is one equally weighted round, and every successful minifier tied for best score wins that round. Overall ties in wins are broken by lowest average rank, then by name. Scores within `1e-9` of the first score at a rank share that rank.
 
-Equal weighting rewards consistency across all rounds rather than favoring larger artifacts. The earlier prompt rewarded large artifacts, and the November 9 analysis used that criterion to select `oxc-minify`; see the evidence below. On the current data, `@swc/core` wins 8 of 12 rounds and `oxc-minify` wins 4.
+Equal weighting rewards consistency across all rounds rather than favoring larger artifacts. The earlier prompt rewarded large artifacts, and the November 9 analysis used that criterion to select `oxc-minify`; see the evidence below. Under the old scoring, `@swc/core` won 8 of 12 rounds and `oxc-minify` won 4.
 
 Temperature 0 reduces variation in the commentary, but it does not make model output deterministic. The benchmark supplies the winner as a fact rather than relying on the model to choose it.
 

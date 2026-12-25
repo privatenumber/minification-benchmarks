@@ -1,20 +1,25 @@
-import { minBy } from 'lodash-es';
-import type { BenchmarkResultSuccessWithRuns, BenchmarkResultWithRuns } from '@minification-benchmarks/bench/types.ts';
+import type { BenchmarkError, BenchmarkResultSuccessWithRuns, BenchmarkResultWithRuns } from '@minification-benchmarks/bench/types.ts';
 import { data } from '../data/index.ts';
-import type { Artifact, Minifier } from '../types.ts';
+import type { Artifact, Data, Minifier } from '../types.ts';
 
-export type BestMinifier = [
-	name: string,
-	Minifier<BenchmarkResultSuccessWithRuns>,
-];
+export const SPEED_WEIGHT = 0.3;
+export const SCORE_EPSILON = 1e-9;
+
+export type BestMinifier = [name: string, Minifier<BenchmarkResultSuccessWithRuns>];
 
 export type MinifierWithScore<T = BenchmarkResultWithRuns> = {
 	minifierName: string;
 	minifier: Minifier<T>;
 	score: number;
+	rank: number;
+	pctSizeOverhead: number;
+	speedRatio: number;
+	speedPenalty: number;
 };
 
-export const isSuccessful = (m: MinifierWithScore): m is MinifierWithScore<BenchmarkResultSuccessWithRuns> => 'data' in m.minifier.result;
+export const isSuccessful = (entry: MinifierWithScore): entry is MinifierWithScore<BenchmarkResultSuccessWithRuns> => 'data' in entry.minifier.result;
+export const isTimeout = (result: BenchmarkResultWithRuns) => 'error' in result && result.error.message === 'timeout';
+export const isEliminated = (result: BenchmarkResultWithRuns): result is BenchmarkError => 'error' in result && result.error.message !== 'timeout';
 
 export type ScoredMinifiers = {
 	minifiedWithScores: MinifierWithScore[];
@@ -24,193 +29,103 @@ export type ScoredMinifiers = {
 };
 
 export type AnalyzedArtifact = Artifact & ScoredMinifiers;
-export type AnalyzedDataEntry = [ArtifactName: string, AnalyzedArtifact];
+export type AnalyzedDataEntry = [artifactName: string, AnalyzedArtifact];
 export type AnalyzedData = AnalyzedDataEntry[];
 
-export const isEliminated = (result: BenchmarkResultWithRuns) => (
-	'error' in result && result.error.message !== 'timeout'
-);
+const compareNames = (a: string, b: string) => (a < b ? -1 : (a > b ? 1 : 0));
 
 export const getChampion = (analyzedData: AnalyzedData) => {
-	const eliminated = new Set(analyzedData.flatMap(([, artifact]) => (
-		Object.entries(artifact.minified).filter(([, minifier]) => isEliminated(minifier.result))
-			.map(([name]) => name)
-	)));
-	// A minifier that never completed a round (e.g. timed out everywhere) can't be champion
-	const completed = new Set(analyzedData.flatMap(([, artifact]) => (
-		Object.entries(artifact.minified).filter(([, minifier]) => 'data' in minifier.result)
-			.map(([name]) => name)
-	)));
-	const totals = new Map<string, {
-		name: string;
+	const totals = new Map<string, { name: string;
 		wins: number;
 		rankSum: number;
-		rounds: number;
-	}>();
+		rounds: number; }>();
 	for (const [, artifact] of analyzedData) {
-		const entries = artifact.minifiedWithScores;
-		const best = entries[0];
-		let rank = 0;
-		for (const [index, entry] of entries.entries()) {
-			if (index === 0 || entry.score !== entries[index - 1].score) {
-				rank = index + 1;
-			}
-			if (eliminated.has(entry.minifierName) || !completed.has(entry.minifierName)) {
+		for (const entry of artifact.minifiedWithScores) {
+			if (!isSuccessful(entry)) {
 				continue;
 			}
-			let total = totals.get(entry.minifierName);
-			if (!total) {
-				total = {
-					name: entry.minifierName,
-					wins: 0,
-					rankSum: 0,
-					rounds: 0,
-				};
-				totals.set(entry.minifierName, total);
-			}
-			total.rankSum += rank;
+			const name = entry.minifierName;
+			const total = totals.get(name) ?? {
+				name,
+				wins: 0,
+				rankSum: 0,
+				rounds: 0,
+			};
+			total.wins += Number(entry.rank === 1);
+			total.rankSum += entry.rank;
 			total.rounds += 1;
-			if (best && isSuccessful(best) && isSuccessful(entry) && entry.score === best.score) {
-				total.wins += 1;
-			}
+			totals.set(name, total);
 		}
 	}
-	const standings = [...totals.values()].sort((a, b) => (
-		b.wins - a.wins
-		|| a.rankSum / a.rounds - b.rankSum / b.rounds
-		|| (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0))
-	));
+	const standings = [...totals.values()]
+		.filter(total => total.rounds === analyzedData.length)
+		.toSorted((a, b) => (
+			b.wins - a.wins || a.rankSum / a.rounds - b.rankSum / b.rounds || compareNames(a.name, b.name)
+		));
 	return {
 		champion: standings[0],
 		standings,
 	};
 };
 
-// Dynamically adjust the time weight based on the time penalty
-const sizeWeight = 0.85;
-const baseTimeWeight = 0.15;
-const weightSwing = 0.35;
-
-const getRange = (numbers: number[]) => {
-	const min = Math.min(...numbers);
-	const max = Math.max(...numbers);
-	const range = max - min;
-	return {
-		min,
-		max,
-		range,
-	};
-};
-
 const getWinners = (minifiers: BestMinifier[], metric: 'minifiedBytes' | 'minzippedBytes' | 'time') => {
-	const best = minBy(minifiers, ([, minifier]) => minifier.result.data[metric]);
-	return best
-		? minifiers.filter(
-			([, minifier]) => minifier.result.data[metric] === best[1].result.data[metric],
-		)
-		: [];
+	const best = Math.min(...minifiers.map(([, minifier]) => minifier.result.data[metric]));
+	return minifiers.filter(([, minifier]) => minifier.result.data[metric] === best);
 };
 
-const getScoredMinifiers = (
-	minified: [string, Minifier][],
-): ScoredMinifiers => {
-	// Filter out unsuccessful minifiers
-	const successfulMinifiers = minified.flatMap(([name, minifier]): BestMinifier[] => {
-		if ('error' in minifier.result) {
-			return [];
-		}
-		return [[name, minifier] as BestMinifier];
-	});
-
-	// Find the best performers for each metric
-	const bestMinified = getWinners(successfulMinifiers, 'minifiedBytes');
-	const bestMinzipped = getWinners(successfulMinifiers, 'minzippedBytes');
-	const bestSpeed = getWinners(successfulMinifiers, 'time');
-
-	// Calculate the range of sizes and times for normalization
-	const { min: minSize, range: sizeRange } = getRange(
-		successfulMinifiers.map(([, m]) => m.result.data.minzippedBytes),
-	);
-
-	const { min: minTime, range: timeRange } = getRange(
-		successfulMinifiers.map(([, m]) => m.result.data.time),
-	);
-
-	const times = successfulMinifiers.map(([, m]) => m.result.data.time).sort((a, b) => a - b);
-	const medianTime = times.length % 2 === 0
-		? (times[times.length / 2 - 1] + times[times.length / 2]) / 2
-		: times[Math.floor(times.length / 2)];
-
-	// Calculate the score for each minifier
-	const minifiedWithScores = minified
-		.map(([minifierName, minifier]) => {
-			const { result } = minifier;
-			let score;
-
-			if ('error' in result) {
-				score = Number.POSITIVE_INFINITY;
-			} else {
-				// Min-max normalization
-				const normalizedSize = sizeRange ? (result.data.minzippedBytes - minSize) / sizeRange : 0;
-				const normalizedTime = timeRange ? (result.data.time - minTime) / timeRange : 0;
-
-				/**
-				 * Calculates a time penalty factor using the logistic sigmoid function.
-				 *
-				 * The logarithmic ratio makes the penalty depend on relative speed, not milliseconds.
-				 */
-				const timeRatio = medianTime === 0 && result.data.time === 0
-					? 1
-					: result.data.time / medianTime;
-				const timePenaltyFactor = 1 / (1 + Math.exp(-2 * Math.log2(timeRatio)));
-
-				/**
-				 * Dynamically increases the time weight based on how slow the minifier is,
-				 * effectively adding a penalty for slowness. The size weight remains fixed.
-				 *
-				 * If a minifier is fast (timePenaltyFactor ≈ 0):
-				 * - Time is weighted lightly at its base value (0.15).
-				 * - The final score is dominated by the normalized size.
-				 *
-				 * If a minifier is slow (timePenaltyFactor ≈ 1):
-				 * - Time is weighted more heavily (up to 0.50).
-				 * - The final score is significantly impacted by both size and time.
-				 */
-				const dynamicTimeWeight = baseTimeWeight + (weightSwing * timePenaltyFactor);
-
-				score = (sizeWeight * normalizedSize) + (dynamicTimeWeight * normalizedTime);
-			}
-
+const getScoredMinifiers = (minified: [string, Minifier][]): ScoredMinifiers => {
+	const successful = minified.filter((entry): entry is BestMinifier => 'data' in entry[1].result);
+	const bestMinified = getWinners(successful, 'minifiedBytes');
+	const bestMinzipped = getWinners(successful, 'minzippedBytes');
+	const bestSpeed = getWinners(successful, 'time');
+	const minSize = bestMinzipped[0]?.[1].result.data.minzippedBytes ?? 0;
+	const minTime = bestSpeed[0]?.[1].result.data.time ?? 0;
+	const entries = minified.map(([minifierName, minifier]): MinifierWithScore => {
+		const { result } = minifier;
+		if ('error' in result) {
 			return {
 				minifierName,
 				minifier,
-				score,
+				score: Number.POSITIVE_INFINITY,
+				rank: minified.length,
+				pctSizeOverhead: 0,
+				speedRatio: 0,
+				speedPenalty: 0,
 			};
-		});
+		}
+		const { minzippedBytes, time } = result.data;
+		const pctSizeOverhead = minSize > 0 ? ((minzippedBytes - minSize) / minSize) * 100 : 0;
+		const speedRatio = minTime > 0 && time > 0 ? time / minTime : 1;
+		const speedPenalty = SPEED_WEIGHT * Math.log2(Math.max(1, speedRatio));
+		return {
+			minifierName,
+			minifier,
+			score: pctSizeOverhead + speedPenalty,
+			rank: 0,
+			pctSizeOverhead,
+			speedRatio,
+			speedPenalty,
+		};
+	}).toSorted((a, b) => a.score - b.score || compareNames(a.minifierName, b.minifierName));
 
-	minifiedWithScores.sort((a, b) => a.score - b.score);
-
+	let rank = 1;
+	for (let index = 0; index < successful.length; index += 1) {
+		if (entries[index].score - entries[rank - 1].score > SCORE_EPSILON) {
+			rank = index + 1;
+		}
+		entries[index].rank = rank;
+	}
 	return {
-		minifiedWithScores,
+		minifiedWithScores: entries,
 		bestMinified,
 		bestMinzipped,
 		bestSpeed,
 	};
 };
 
-export const getAnalyzedData = (): AnalyzedData => {
-	const artifacts = Object.entries(data);
-	artifacts.sort((
-		[, { size: sizeA }],
-		[, { size: sizeB }],
-	) => sizeA - sizeB);
-
-	return artifacts.map(([name, artifact]) => [
-		name,
-		{
-
-			...artifact,
-			...getScoredMinifiers(Object.entries(artifact.minified)),
-		},
-	]);
-};
+export const getAnalyzedData = (sourceData: Data = data): AnalyzedData => Object.entries(sourceData)
+	.toSorted(([, a], [, b]) => a.size - b.size)
+	.map(([name, artifact]) => [name, {
+		...artifact,
+		...getScoredMinifiers(Object.entries(artifact.minified)),
+	}]);
