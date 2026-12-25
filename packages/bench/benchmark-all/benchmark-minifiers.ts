@@ -1,27 +1,20 @@
-import _task, { type Task } from 'tasuku';
+import type { Task } from 'tasuku';
 import type { ArtifactLoaded } from '@minification-benchmarks/artifacts';
-import { hasResults, saveResults } from '@minification-benchmarks/data';
+import { saveResults } from '@minification-benchmarks/data';
 import type { MinifierInstance } from './types.ts';
-import { benchmarkAverage } from './benchmark.ts';
+import { benchmarkMinifier } from './benchmark.ts';
 
 export const benchmarkMinifiers = async (
 	artifact: ArtifactLoaded,
 	minifiers: MinifierInstance[],
 	sampleSize: number,
 	task: Task,
-	force?: boolean,
 ) => task.group(
 	task => minifiers.flatMap(
 		minifier => task(
 			minifier.minifier.name + (minifier.instance === 'default' ? '' : ` (${minifier.instance})`),
 			async ({ setStatus }) => {
-				if (
-					!force && hasResults(artifact, minifier.minifier, minifier.instance)
-				) {
-					return;
-				}
-
-				const result = await benchmarkAverage(
+				const result = await benchmarkMinifier(
 					artifact.name,
 					minifier.minifier.minifierPath!,
 					minifier.instance,

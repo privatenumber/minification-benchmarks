@@ -1,4 +1,4 @@
-import assert from 'assert';
+import assert from 'node:assert';
 import { cli } from 'cleye';
 import { getArtifacts, loadArtifact } from '@minification-benchmarks/artifacts';
 import { getMinifiers } from '@minification-benchmarks/minifiers';
@@ -24,11 +24,6 @@ const argv = cli({
 			alias: 'r',
 			default: 5,
 			description: 'Number of runs per benchmark',
-		},
-		force: {
-			type: Boolean,
-			alias: 'f',
-			description: 'Re-run minifiers and overwrite existing results',
 		},
 		sort: {
 			type: Boolean,
@@ -86,7 +81,6 @@ const loadMinifiers = async (
 		artifact: filterArtifacts,
 		minifier: filterMinifier,
 		runs,
-		force,
 		sort,
 	} = argv.flags;
 	assert.ok(Number.isInteger(runs) && runs > 0, '--runs must be a positive integer');
@@ -98,7 +92,6 @@ const loadMinifiers = async (
 		artifacts,
 		minifiers,
 		runs,
-		force,
 	);
 
 	if (filterArtifacts === undefined && filterMinifier === undefined) {
