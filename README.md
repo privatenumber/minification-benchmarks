@@ -42,11 +42,11 @@ _Benchmarks last updated <!-- lastUpdated:start --><relative-time datetime="2026
 
 ## 👟 Methodology
 
-- Each minifier is executed in its own process with a 10s timeout for the whole run, including validation
-- Artifact integrity is verified by a test before and after minification
+- Each minifier runs in its own process with a 10-second timeout for minification only
+- Artifact integrity is verified by tests before and after minification, outside that timeout
 - Each minifier is minimally configured (sourcemaps & comments disabled), comparing out-of-the-box experience
 - Minifier upgrade PRs are automated via [WhiteSource Renovate](https://www.whitesourcesoftware.com/free-developer-tools/renovate/)
-- Benchmarks are updated on every PR from this repository via [GitHub Actions](https://github.com/privatenumber/minification-benchmarks/actions/workflows/benchmark.yml)
+- Benchmarks are updated on non-draft PRs from this repository targeting `master` via [GitHub Actions](https://github.com/privatenumber/minification-benchmarks/actions/workflows/benchmark.yml)
 - The raw benchmark data is available in [`/packages/data/data/data.json`](/packages/data/data/data.json)
 
 
@@ -54,11 +54,9 @@ _Benchmarks last updated <!-- lastUpdated:start --><relative-time datetime="2026
 
 ### Ranking
 
-For each benchmark, minifiers are ranked by a score that reflects the best balance of trade-offs.
+Each artifact ranks successful runs by `score = pctSizeOverhead + 0.3 * log2(time / fastestTime)`, lowest first. Size overhead is the percent above the smallest minzipped output. Taking 10x as long adds roughly the same penalty as using 1% more bytes.
 
-The score combines minzipped size and minification time. Size has a fixed weight of 0.85, while time starts at 0.15 and rises smoothly up to 0.50 based on the ratio to the median time, using a [logistic sigmoid function](https://en.wikipedia.org/wiki/Sigmoid_function). This avoids harsh cutoffs while still penalizing extreme slowness.
-
-Both size and time are scaled using [min-max normalization](https://en.wikipedia.org/wiki/Feature_scaling#Rescaling_%28min–max_normalization%29) so they can be compared fairly. The result is a context-aware score that helps surface the best overall choice—but make sure to check each column directly if size or speed matters more to you.
+Only minifiers that complete every artifact qualify for overall champion. The champion has the most round wins, with ties broken by lowest average rank, then by name.
 
 
 #### Minified size
@@ -75,7 +73,7 @@ For users, this measures network transfer size, which is usually the metric that
 
 #### Time
 
-How long minification took (average of 5 runs). Each time is annotated with a multiplier relative to the fastest minifier.
+How long minification took (median of 5 runs). Each time is annotated with a multiplier relative to the fastest minifier.
 
 ## 📋 Results
 

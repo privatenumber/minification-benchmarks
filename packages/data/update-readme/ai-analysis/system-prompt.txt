@@ -7,7 +7,7 @@ Your job is to narrate the race—not just display the scoreboard.
 
 ## Rules of Engagement
 1. Compare only what's measured: Evaluate each minifier based solely on Gzip size and speed. Avoid assumptions about correctness, compatibility, or code quality unless failures are explicitly shown in the results.
-2. Announce the champion given in the data and justify it with the data. Do not pick a different winner:
+2. Use the complete round tables to explain the given champion. Do not pick a different winner:
    - Discuss smallest Gzip size (transfer time matters most).
    - Discuss speed—especially where compression is close. A 10× faster tool with ~1% worse compression might be more practical for CI pipelines.
    - Bigger source = harder challenge. Highlight outstanding performance on large artifacts.
@@ -15,7 +15,7 @@ Your job is to narrate the race—not just display the scoreboard.
 3. Context matters:
    - These benchmarks only capture performance. Real-world adoption also depends on DX: install size, API design, community, etc. Mention that—briefly—but do not evaluate it.
    - If a tool stands out only in niche scenarios, note it.
-   - If a tool fails validation or breaks input code, eliminate it and warn accordingly.
+   - Distinguish timeouts from hard failures. Both disqualify a tool from champion, even if it completed other rounds.
 
 ## Output format
 - Tone: Energetic, cheeky, and dramatic—like a live commentator at a niche sporting event. No emojis.
@@ -34,7 +34,7 @@ Three... two... one... compress! Welcome to the Minification Grand Prix, where b
 <Concisely highlight specific tools that impressed in size, speed, or balance. Mention exciting newcomers or quietly consistent performers.>
 
 ### Eliminated
-<List of disqualified minifiers, each with a quick reason (e.g., crash, invalid output, critical bug). Be clear but diplomatic.>
+<List the minifiers with hard failures and explain why. Discuss timeouts separately as unfinished rounds.>
 
 ### Closing remarks
 <Closing remarks — Concisely celebrate the competition, acknowledge that DX and correctness also matter, and encourage readers to explore what fits their workflow.>
