@@ -14,21 +14,21 @@
 					"data": {
 						"minifiedBytes": 40036,
 						"minzippedBytes": 10858,
-						"time": 12.208397000000005,
+						"time": 9.845123999999998,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 22816,
-						"minzippedBytes": 8187,
-						"time": 7.467806999999993,
+						"minifiedBytes": 22809,
+						"minzippedBytes": 8182,
+						"time": 8.914777,
 						"runs": 5
 					}
 				}
@@ -42,7 +42,7 @@
 					"data": {
 						"minifiedBytes": 23494,
 						"minzippedBytes": 8628,
-						"time": 3.328747000000007,
+						"time": 2.8267549999999915,
 						"runs": 5
 					}
 				}
@@ -56,21 +56,21 @@
 					"data": {
 						"minifiedBytes": 23606,
 						"minzippedBytes": 8447,
-						"time": 266.516033,
+						"time": 287.27185899999995,
 						"runs": 5
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 24021,
-						"minzippedBytes": 8545,
-						"time": 14.085721000000007,
+						"minifiedBytes": 24047,
+						"minzippedBytes": 8556,
+						"time": 12.496475000000004,
 						"runs": 5
 					}
 				}
@@ -84,7 +84,7 @@
 					"data": {
 						"minifiedBytes": 23699,
 						"minzippedBytes": 8542,
-						"time": 4.570022000000009,
+						"time": 5.391672,
 						"runs": 5
 					}
 				}
@@ -98,21 +98,21 @@
 					"data": {
 						"minifiedBytes": 22843,
 						"minzippedBytes": 8216,
-						"time": 453.6936330000001,
+						"time": 473.577522,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 23072,
-						"minzippedBytes": 8294,
-						"time": 1.8231930000000034,
+						"minifiedBytes": 22896,
+						"minzippedBytes": 8113,
+						"time": 2.744287,
 						"runs": 5
 					}
 				}
@@ -126,35 +126,35 @@
 					"data": {
 						"minifiedBytes": 40821,
 						"minzippedBytes": 11040,
-						"time": 98.77857200000001,
+						"time": 111.05420000000001,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 23052,
 						"minzippedBytes": 8255,
-						"time": 125.240612,
+						"time": 153.922626,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 25063,
 						"minzippedBytes": 8739,
-						"time": 51.830124999999995,
+						"time": 68.77327600000001,
 						"runs": 5
 					}
 				}
@@ -168,7 +168,7 @@
 					"data": {
 						"minifiedBytes": 22668,
 						"minzippedBytes": 8184,
-						"time": 245.053117,
+						"time": 279.528772,
 						"runs": 5
 					}
 				}
@@ -182,7 +182,7 @@
 					"data": {
 						"minifiedBytes": 25030,
 						"minzippedBytes": 8668,
-						"time": 47.92344499999999,
+						"time": 52.342546,
 						"runs": 5
 					}
 				}
@@ -204,21 +204,21 @@
 					"data": {
 						"minifiedBytes": 95933,
 						"minzippedBytes": 24744,
-						"time": 11.977348000000006,
+						"time": 11.693341999999987,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 58359,
 						"minzippedBytes": 18738,
-						"time": 18.049959999999984,
+						"time": 20.78522600000001,
 						"runs": 5
 					}
 				}
@@ -232,7 +232,7 @@
 					"data": {
 						"minifiedBytes": 59742,
 						"minzippedBytes": 19392,
-						"time": 7.019582,
+						"time": 6.523978999999997,
 						"runs": 5
 					}
 				}
@@ -246,21 +246,21 @@
 					"data": {
 						"minifiedBytes": 59793,
 						"minzippedBytes": 19014,
-						"time": 715.5686820000001,
+						"time": 710.2341779999999,
 						"runs": 5
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 61620,
-						"minzippedBytes": 19505,
-						"time": 15.50836600000001,
+						"minifiedBytes": 61556,
+						"minzippedBytes": 19518,
+						"time": 15.546598000000003,
 						"runs": 5
 					}
 				}
@@ -274,7 +274,7 @@
 					"data": {
 						"minifiedBytes": 59803,
 						"minzippedBytes": 19327,
-						"time": 9.148565999999988,
+						"time": 10.260145000000023,
 						"runs": 5
 					}
 				}
@@ -288,21 +288,21 @@
 					"data": {
 						"minifiedBytes": 58293,
 						"minzippedBytes": 18923,
-						"time": 628.865285,
+						"time": 601.835002,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 58695,
-						"minzippedBytes": 18803,
-						"time": 4.484161999999998,
+						"minifiedBytes": 58332,
+						"minzippedBytes": 18535,
+						"time": 6.168443999999994,
 						"runs": 5
 					}
 				}
@@ -316,35 +316,35 @@
 					"data": {
 						"minifiedBytes": 97632,
 						"minzippedBytes": 24998,
-						"time": 233.461207,
+						"time": 264.712392,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 59005,
 						"minzippedBytes": 18688,
-						"time": 306.247343,
+						"time": 332.264471,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 63011,
 						"minzippedBytes": 19651,
-						"time": 127.783369,
+						"time": 142.42732300000003,
 						"runs": 5
 					}
 				}
@@ -358,7 +358,7 @@
 					"data": {
 						"minifiedBytes": 57866,
 						"minzippedBytes": 18567,
-						"time": 522.118052,
+						"time": 598.98864,
 						"runs": 5
 					}
 				}
@@ -372,7 +372,7 @@
 					"data": {
 						"minifiedBytes": 62495,
 						"minzippedBytes": 19569,
-						"time": 110.00536000000001,
+						"time": 118.94252700000001,
 						"runs": 5
 					}
 				}
@@ -394,21 +394,21 @@
 					"data": {
 						"minifiedBytes": 141454,
 						"minzippedBytes": 40365,
-						"time": 14.215350999999998,
+						"time": 13.20148900000001,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 89162,
 						"minzippedBytes": 30856,
-						"time": 29.401826999999997,
+						"time": 34.80283100000001,
 						"runs": 5
 					}
 				}
@@ -422,7 +422,7 @@
 					"data": {
 						"minifiedBytes": 89681,
 						"minzippedBytes": 31446,
-						"time": 10.178233000000006,
+						"time": 11.227832000000006,
 						"runs": 5
 					}
 				}
@@ -436,21 +436,21 @@
 					"data": {
 						"minifiedBytes": 92111,
 						"minzippedBytes": 31798,
-						"time": 1082.195093,
+						"time": 1147.3075489999999,
 						"runs": 5
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 92401,
-						"minzippedBytes": 32202,
-						"time": 19.32499899999999,
+						"minifiedBytes": 92419,
+						"minzippedBytes": 32213,
+						"time": 18.549063999999987,
 						"runs": 5
 					}
 				}
@@ -464,7 +464,7 @@
 					"data": {
 						"minifiedBytes": 90070,
 						"minzippedBytes": 31963,
-						"time": 14.373811000000018,
+						"time": 16.64270300000001,
 						"runs": 5
 					}
 				}
@@ -478,21 +478,21 @@
 					"data": {
 						"minifiedBytes": 92726,
 						"minzippedBytes": 33100,
-						"time": 864.085267,
+						"time": 746.356076,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 89112,
-						"minzippedBytes": 30889,
-						"time": 7.905721,
+						"minifiedBytes": 89011,
+						"minzippedBytes": 30759,
+						"time": 10.148372000000009,
 						"runs": 5
 					}
 				}
@@ -506,35 +506,35 @@
 					"data": {
 						"minifiedBytes": 144144,
 						"minzippedBytes": 40879,
-						"time": 296.42229499999996,
+						"time": 334.063227,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 89211,
 						"minzippedBytes": 30846,
-						"time": 461.599327,
+						"time": 456.812857,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 94258,
 						"minzippedBytes": 31555,
-						"time": 206.43567900000002,
+						"time": 186.946146,
 						"runs": 5
 					}
 				}
@@ -548,7 +548,7 @@
 					"data": {
 						"minifiedBytes": 88537,
 						"minzippedBytes": 30892,
-						"time": 829.441738,
+						"time": 830.1737720000001,
 						"runs": 5
 					}
 				}
@@ -562,7 +562,7 @@
 					"data": {
 						"minifiedBytes": 94082,
 						"minzippedBytes": 31470,
-						"time": 155.385685,
+						"time": 166.353728,
 						"runs": 5
 					}
 				}
@@ -584,21 +584,21 @@
 					"data": {
 						"minifiedBytes": 193907,
 						"minzippedBytes": 56356,
-						"time": 14.124762000000018,
+						"time": 13.026560999999987,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 115533,
-						"minzippedBytes": 42715,
-						"time": 39.08148600000001,
+						"minifiedBytes": 115448,
+						"minzippedBytes": 42617,
+						"time": 45.63286099999999,
 						"runs": 5
 					}
 				}
@@ -612,7 +612,7 @@
 					"data": {
 						"minifiedBytes": 117698,
 						"minzippedBytes": 44367,
-						"time": 12.505511999999996,
+						"time": 13.406131999999985,
 						"runs": 5
 					}
 				}
@@ -626,21 +626,21 @@
 					"data": {
 						"minifiedBytes": 117921,
 						"minzippedBytes": 43889,
-						"time": 1291.6079989999998,
+						"time": 1354.276892,
 						"runs": 5
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 121292,
-						"minzippedBytes": 44496,
-						"time": 21.861120999999983,
+						"minifiedBytes": 121305,
+						"minzippedBytes": 44503,
+						"time": 18.244158,
 						"runs": 5
 					}
 				}
@@ -654,7 +654,7 @@
 					"data": {
 						"minifiedBytes": 118144,
 						"minzippedBytes": 44373,
-						"time": 16.784304000000006,
+						"time": 19.897582,
 						"runs": 5
 					}
 				}
@@ -668,21 +668,21 @@
 					"data": {
 						"minifiedBytes": 115605,
 						"minzippedBytes": 44184,
-						"time": 973.1468090000001,
+						"time": 878.683034,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 116826,
-						"minzippedBytes": 43194,
-						"time": 10.032803000000001,
+						"minifiedBytes": 115763,
+						"minzippedBytes": 42261,
+						"time": 15.184327999999994,
 						"runs": 5
 					}
 				}
@@ -696,35 +696,35 @@
 					"data": {
 						"minifiedBytes": 197344,
 						"minzippedBytes": 57155,
-						"time": 382.642255,
+						"time": 447.904247,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 116597,
 						"minzippedBytes": 42867,
-						"time": 616.289812,
+						"time": 581.828849,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 126386,
 						"minzippedBytes": 44636,
-						"time": 254.83926799999998,
+						"time": 227.679172,
 						"runs": 5
 					}
 				}
@@ -738,7 +738,7 @@
 					"data": {
 						"minifiedBytes": 113987,
 						"minzippedBytes": 42940,
-						"time": 1126.9194590000002,
+						"time": 1114.563866,
 						"runs": 5
 					}
 				}
@@ -752,7 +752,7 @@
 					"data": {
 						"minifiedBytes": 126137,
 						"minzippedBytes": 44450,
-						"time": 191.79215699999997,
+						"time": 185.56673599999996,
 						"runs": 5
 					}
 				}
@@ -774,21 +774,21 @@
 					"data": {
 						"minifiedBytes": 146273,
 						"minzippedBytes": 35944,
-						"time": 11.761572999999999,
+						"time": 11.056099000000017,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 69828,
-						"minzippedBytes": 25264,
-						"time": 31.50980899999999,
+						"minifiedBytes": 70964,
+						"minzippedBytes": 25062,
+						"time": 34.50654899999998,
 						"runs": 5
 					}
 				}
@@ -802,7 +802,7 @@
 					"data": {
 						"minifiedBytes": 71895,
 						"minzippedBytes": 26498,
-						"time": 10.185849999999988,
+						"time": 11.127091999999976,
 						"runs": 5
 					}
 				}
@@ -816,21 +816,21 @@
 					"data": {
 						"minifiedBytes": 72787,
 						"minzippedBytes": 25407,
-						"time": 999.7259349999999,
+						"time": 1044.8300479999998,
 						"runs": 5
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 73478,
-						"minzippedBytes": 26245,
-						"time": 17.433430000000016,
+						"minifiedBytes": 73185,
+						"minzippedBytes": 26234,
+						"time": 15.64378099999999,
 						"runs": 5
 					}
 				}
@@ -844,7 +844,7 @@
 					"data": {
 						"minifiedBytes": 71734,
 						"minzippedBytes": 26335,
-						"time": 15.554452000000012,
+						"time": 18.072878000000003,
 						"runs": 5
 					}
 				}
@@ -858,21 +858,21 @@
 					"data": {
 						"minifiedBytes": 72719,
 						"minzippedBytes": 25141,
-						"time": 922.3316460000001,
+						"time": 790.257619,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 69877,
-						"minzippedBytes": 25205,
-						"time": 6.696312000000006,
+						"minifiedBytes": 69543,
+						"minzippedBytes": 24638,
+						"time": 10.368772000000007,
 						"runs": 5
 					}
 				}
@@ -886,35 +886,35 @@
 					"data": {
 						"minifiedBytes": 148780,
 						"minzippedBytes": 36327,
-						"time": 295.577639,
+						"time": 350.041065,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 70401,
 						"minzippedBytes": 25152,
-						"time": 499.773183,
+						"time": 493.96954600000004,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 75035,
 						"minzippedBytes": 26187,
-						"time": 214.254142,
+						"time": 212.844475,
 						"runs": 5
 					}
 				}
@@ -928,7 +928,7 @@
 					"data": {
 						"minifiedBytes": 68242,
 						"minzippedBytes": 24659,
-						"time": 895.3612709999999,
+						"time": 908.1451700000001,
 						"runs": 5
 					}
 				}
@@ -942,7 +942,7 @@
 					"data": {
 						"minifiedBytes": 74607,
 						"minzippedBytes": 25862,
-						"time": 170.104145,
+						"time": 176.64712,
 						"runs": 5
 					}
 				}
@@ -964,21 +964,21 @@
 					"data": {
 						"minifiedBytes": 393697,
 						"minzippedBytes": 103813,
-						"time": 16.004402,
+						"time": 15.331109999999995,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 265008,
-						"minzippedBytes": 87393,
-						"time": 97.136516,
+						"minifiedBytes": 265002,
+						"minzippedBytes": 87391,
+						"time": 98.68232100000003,
 						"runs": 5
 					}
 				}
@@ -992,7 +992,7 @@
 					"data": {
 						"minifiedBytes": 269065,
 						"minzippedBytes": 89866,
-						"time": 24.897063000000003,
+						"time": 28.531024000000002,
 						"runs": 5
 					}
 				}
@@ -1012,14 +1012,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 272684,
-						"minzippedBytes": 91069,
-						"time": 28.275578999999993,
+						"minifiedBytes": 272356,
+						"minzippedBytes": 91021,
+						"time": 26.03187600000001,
 						"runs": 5
 					}
 				}
@@ -1033,7 +1033,7 @@
 					"data": {
 						"minifiedBytes": 270202,
 						"minzippedBytes": 90821,
-						"time": 39.89279100000002,
+						"time": 42.71347499999999,
 						"runs": 5
 					}
 				}
@@ -1047,21 +1047,21 @@
 					"data": {
 						"minifiedBytes": 270310,
 						"minzippedBytes": 94178,
-						"time": 2431.7995220000003,
+						"time": 1905.23743,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 266217,
-						"minzippedBytes": 88746,
-						"time": 21.60589200000001,
+						"minifiedBytes": 264569,
+						"minzippedBytes": 86948,
+						"time": 33.300861,
 						"runs": 5
 					}
 				}
@@ -1073,36 +1073,36 @@
 				"node": "v26.15.1",
 				"result": {
 					"error": {
-						"message": "RuntimeException: Unclosed regex pattern at position: 289071 in /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php:660\nStack trace:\n#0 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(302): JShrink\\Minifier->saveRegex()\n#1 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(164): JShrink\\Minifier->loop()\n#2 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(139): JShrink\\Minifier->minifyToString()\n#3 /packages/minifiers/minifiers/jshrink/jshrink.php(8): JShrink\\Minifier::minify()\n#4 {main}\nCommand failed with exit code 1: php /packages/minifiers/minifiers/jshrink/jshrink.php",
-						"stack": "Error: RuntimeException: Unclosed regex pattern at position: 289071 in /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php:660\nStack trace:\n#0 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(302): JShrink\\Minifier->saveRegex()\n#1 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(164): JShrink\\Minifier->loop()\n#2 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(139): JShrink\\Minifier->minifyToString()\n#3 /packages/minifiers/minifiers/jshrink/jshrink.php(8): JShrink\\Minifier::minify()\n#4 {main}\nCommand failed with exit code 1: php /packages/minifiers/minifiers/jshrink/jshrink.php\n    at runMinifier (file:///packages/minifiers/utils/run-minifier.ts:62:8)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async measureMinifier (file:///packages/minifiers/utils/create-minifier.ts:103:15)\n    at async runMinifier (file:///packages/bench/benchmark/cli.ts:25:10)\n    at async file:///packages/bench/benchmark/cli.ts:134:18",
+						"message": "RuntimeException: Unclosed regex pattern at position: 289075 in /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php:660\nStack trace:\n#0 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(302): JShrink\\Minifier->saveRegex()\n#1 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(164): JShrink\\Minifier->loop()\n#2 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(139): JShrink\\Minifier->minifyToString()\n#3 /packages/minifiers/minifiers/jshrink/jshrink.php(8): JShrink\\Minifier::minify()\n#4 {main}\nCommand failed with exit code 1: php /packages/minifiers/minifiers/jshrink/jshrink.php",
+						"stack": "Error: RuntimeException: Unclosed regex pattern at position: 289075 in /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php:660\nStack trace:\n#0 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(302): JShrink\\Minifier->saveRegex()\n#1 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(164): JShrink\\Minifier->loop()\n#2 /packages/minifiers/vendor/tedivm/jshrink/src/JShrink/Minifier.php(139): JShrink\\Minifier->minifyToString()\n#3 /packages/minifiers/minifiers/jshrink/jshrink.php(8): JShrink\\Minifier::minify()\n#4 {main}\nCommand failed with exit code 1: php /packages/minifiers/minifiers/jshrink/jshrink.php\n    at runMinifier (file:///packages/minifiers/utils/run-minifier.ts:62:8)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async measureMinifier (file:///packages/minifiers/utils/create-minifier.ts:103:15)\n    at async runMinifier (file:///packages/bench/benchmark/cli.ts:25:10)\n    at async file:///packages/bench/benchmark/cli.ts:134:18",
 						"stage": "minification"
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 267218,
 						"minzippedBytes": 87969,
-						"time": 1247.658985,
+						"time": 1273.795147,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 276125,
 						"minzippedBytes": 89069,
-						"time": 548.9313340000001,
+						"time": 570.692843,
 						"runs": 5
 					}
 				}
@@ -1116,7 +1116,7 @@
 					"data": {
 						"minifiedBytes": 263876,
 						"minzippedBytes": 87048,
-						"time": 2173.792892,
+						"time": 2300.6998399999998,
 						"runs": 5
 					}
 				}
@@ -1130,7 +1130,7 @@
 					"data": {
 						"minifiedBytes": 275347,
 						"minzippedBytes": 88319,
-						"time": 404.65394200000003,
+						"time": 408.2188239999999,
 						"runs": 5
 					}
 				}
@@ -1152,21 +1152,21 @@
 					"data": {
 						"minifiedBytes": 625930,
 						"minzippedBytes": 144303,
-						"time": 16.425523,
+						"time": 17.282272000000006,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 455396,
-						"minzippedBytes": 123284,
-						"time": 82.24421400000003,
+						"minifiedBytes": 455388,
+						"minzippedBytes": 123288,
+						"time": 92.00666199999998,
 						"runs": 5
 					}
 				}
@@ -1180,7 +1180,7 @@
 					"data": {
 						"minifiedBytes": 456592,
 						"minzippedBytes": 124878,
-						"time": 25.354412999999994,
+						"time": 27.75773499999997,
 						"runs": 5
 					}
 				}
@@ -1200,14 +1200,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 466760,
-						"minzippedBytes": 126603,
-						"time": 28.539837000000006,
+						"minifiedBytes": 466769,
+						"minzippedBytes": 126609,
+						"time": 26.636573999999968,
 						"runs": 5
 					}
 				}
@@ -1221,7 +1221,7 @@
 					"data": {
 						"minifiedBytes": 458831,
 						"minzippedBytes": 126785,
-						"time": 42.05938600000002,
+						"time": 44.57965600000003,
 						"runs": 5
 					}
 				}
@@ -1235,21 +1235,21 @@
 					"data": {
 						"minifiedBytes": 439846,
 						"minzippedBytes": 126562,
-						"time": 2037.954533,
+						"time": 1732.309068,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 438880,
-						"minzippedBytes": 121875,
-						"time": 20.095983999999987,
+						"minifiedBytes": 438290,
+						"minzippedBytes": 121518,
+						"time": 28.046958999999987,
 						"runs": 5
 					}
 				}
@@ -1263,35 +1263,35 @@
 					"data": {
 						"minifiedBytes": 633710,
 						"minzippedBytes": 145178,
-						"time": 1107.836834,
+						"time": 1277.4129870000002,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 456586,
 						"minzippedBytes": 123345,
-						"time": 1193.213931,
+						"time": 1186.7423509999999,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 472579,
 						"minzippedBytes": 124253,
-						"time": 519.852911,
+						"time": 506.46984299999997,
 						"runs": 5
 					}
 				}
@@ -1305,7 +1305,7 @@
 					"data": {
 						"minifiedBytes": 451774,
 						"minzippedBytes": 123349,
-						"time": 2054.177736,
+						"time": 2144.577001,
 						"runs": 5
 					}
 				}
@@ -1319,7 +1319,7 @@
 					"data": {
 						"minifiedBytes": 472162,
 						"minzippedBytes": 124609,
-						"time": 439.596231,
+						"time": 440.270061,
 						"runs": 5
 					}
 				}
@@ -1341,21 +1341,21 @@
 					"data": {
 						"minifiedBytes": 941063,
 						"minzippedBytes": 191965,
-						"time": 18.235411,
+						"time": 19.28835700000002,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 642647,
-						"minzippedBytes": 158701,
-						"time": 145.638591,
+						"minifiedBytes": 642533,
+						"minzippedBytes": 158454,
+						"time": 135.82532,
 						"runs": 5
 					}
 				}
@@ -1369,7 +1369,7 @@
 					"data": {
 						"minifiedBytes": 642204,
 						"minzippedBytes": 164595,
-						"time": 37.23301599999999,
+						"time": 41.899730999999974,
 						"runs": 5
 					}
 				}
@@ -1380,24 +1380,21 @@
 				"configHash": "ed8dc499f3",
 				"node": "v26.15.1",
 				"result": {
-					"data": {
-						"minifiedBytes": 648438,
-						"minzippedBytes": 162694,
-						"time": 6290.525323,
-						"runs": 5
+					"error": {
+						"message": "timeout"
 					}
 				}
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 655619,
-						"minzippedBytes": 164102,
-						"time": 37.64953200000002,
+						"minifiedBytes": 655376,
+						"minzippedBytes": 164054,
+						"time": 34.185935,
 						"runs": 5
 					}
 				}
@@ -1411,7 +1408,7 @@
 					"data": {
 						"minifiedBytes": 646934,
 						"minzippedBytes": 163747,
-						"time": 59.243944,
+						"time": 65.68576300000001,
 						"runs": 5
 					}
 				}
@@ -1425,21 +1422,21 @@
 					"data": {
 						"minifiedBytes": 644520,
 						"minzippedBytes": 162771,
-						"time": 3315.542881,
+						"time": 2815.517717,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 641732,
-						"minzippedBytes": 159368,
-						"time": 36.547438,
+						"minifiedBytes": 639839,
+						"minzippedBytes": 157984,
+						"time": 45.26497499999999,
 						"runs": 5
 					}
 				}
@@ -1453,35 +1450,35 @@
 					"data": {
 						"minifiedBytes": 950719,
 						"minzippedBytes": 193310,
-						"time": 1454.2091,
+						"time": 1660.347543,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 653180,
 						"minzippedBytes": 159165,
-						"time": 1713.087629,
+						"time": 1655.291165,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 675428,
 						"minzippedBytes": 163181,
-						"time": 729.930559,
+						"time": 723.5853810000001,
 						"runs": 5
 					}
 				}
@@ -1495,7 +1492,7 @@
 					"data": {
 						"minifiedBytes": 642261,
 						"minzippedBytes": 158965,
-						"time": 2842.982465,
+						"time": 2923.116055,
 						"runs": 5
 					}
 				}
@@ -1509,7 +1506,7 @@
 					"data": {
 						"minifiedBytes": 674490,
 						"minzippedBytes": 163036,
-						"time": 606.3158179999999,
+						"time": 578.675295,
 						"runs": 5
 					}
 				}
@@ -1531,21 +1528,21 @@
 					"data": {
 						"minifiedBytes": 1433404,
 						"minzippedBytes": 221118,
-						"time": 22.291027000000014,
+						"time": 23.903669000000008,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 705877,
-						"minzippedBytes": 157707,
-						"time": 260.872987,
+						"minifiedBytes": 705354,
+						"minzippedBytes": 157646,
+						"time": 195.643018,
 						"runs": 5
 					}
 				}
@@ -1559,7 +1556,7 @@
 					"data": {
 						"minifiedBytes": 716620,
 						"minzippedBytes": 164946,
-						"time": 45.625067,
+						"time": 50.61488,
 						"runs": 5
 					}
 				}
@@ -1579,14 +1576,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 726360,
-						"minzippedBytes": 180768,
-						"time": 49.056792,
+						"minifiedBytes": 728603,
+						"minzippedBytes": 180700,
+						"time": 44.519439000000006,
 						"runs": 5
 					}
 				}
@@ -1600,7 +1597,7 @@
 					"data": {
 						"minifiedBytes": 725646,
 						"minzippedBytes": 181245,
-						"time": 85.92885899999999,
+						"time": 91.379043,
 						"runs": 5
 					}
 				}
@@ -1614,21 +1611,21 @@
 					"data": {
 						"minifiedBytes": 705926,
 						"minzippedBytes": 175478,
-						"time": 4003.931371,
+						"time": 3515.079551,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 710052,
-						"minzippedBytes": 160346,
-						"time": 54.02469100000002,
+						"minifiedBytes": 705705,
+						"minzippedBytes": 157393,
+						"time": 63.901543000000004,
 						"runs": 5
 					}
 				}
@@ -1648,28 +1645,28 @@
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 712732,
 						"minzippedBytes": 158435,
-						"time": 2315.880264,
+						"time": 2342.475081,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 756623,
 						"minzippedBytes": 166176,
-						"time": 927.6511069999999,
+						"time": 908.025291,
 						"runs": 5
 					}
 				}
@@ -1683,7 +1680,7 @@
 					"data": {
 						"minifiedBytes": 701578,
 						"minzippedBytes": 157554,
-						"time": 3777.025631,
+						"time": 3896.355196,
 						"runs": 5
 					}
 				}
@@ -1697,7 +1694,7 @@
 					"data": {
 						"minifiedBytes": 756530,
 						"minzippedBytes": 167579,
-						"time": 814.415987,
+						"time": 786.867501,
 						"runs": 5
 					}
 				}
@@ -1719,21 +1716,21 @@
 					"data": {
 						"minifiedBytes": 1770178,
 						"minzippedBytes": 434451,
-						"time": 28.08666900000003,
+						"time": 31.719413999999972,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 993606,
-						"minzippedBytes": 321025,
-						"time": 427.48713,
+						"minifiedBytes": 993314,
+						"minzippedBytes": 320696,
+						"time": 365.65073799999993,
 						"runs": 5
 					}
 				}
@@ -1747,7 +1744,7 @@
 					"data": {
 						"minifiedBytes": 1013650,
 						"minzippedBytes": 331760,
-						"time": 85.53397799999999,
+						"time": 104.168655,
 						"runs": 5
 					}
 				}
@@ -1765,14 +1762,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 1024106,
-						"minzippedBytes": 332574,
-						"time": 65.021545,
+						"minifiedBytes": 1023714,
+						"minzippedBytes": 332476,
+						"time": 67.29965900000002,
 						"runs": 5
 					}
 				}
@@ -1786,7 +1783,7 @@
 					"data": {
 						"minifiedBytes": 1010861,
 						"minzippedBytes": 331809,
-						"time": 125.79923499999995,
+						"time": 150.982006,
 						"runs": 5
 					}
 				}
@@ -1800,21 +1797,21 @@
 					"data": {
 						"minifiedBytes": 990003,
 						"minzippedBytes": 328309,
-						"time": 6624.216739,
+						"time": 7200.627709,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 1000684,
-						"minzippedBytes": 322686,
-						"time": 83.55523,
+						"minifiedBytes": 995400,
+						"minzippedBytes": 319620,
+						"time": 121.43654200000003,
 						"runs": 5
 					}
 				}
@@ -1834,28 +1831,28 @@
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 998259,
 						"minzippedBytes": 321496,
-						"time": 3621.872346,
+						"time": 3788.8561549999995,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 1069227,
 						"minzippedBytes": 330348,
-						"time": 1619.8381049999998,
+						"time": 1647.9009669999998,
 						"runs": 5
 					}
 				}
@@ -1869,7 +1866,7 @@
 					"data": {
 						"minifiedBytes": 979954,
 						"minzippedBytes": 326747,
-						"time": 6908.876908,
+						"time": 7611.44692,
 						"runs": 5
 					}
 				}
@@ -1883,7 +1880,7 @@
 					"data": {
 						"minifiedBytes": 1068386,
 						"minzippedBytes": 331412,
-						"time": 1130.934448,
+						"time": 1155.2141219999999,
 						"runs": 5
 					}
 				}
@@ -1905,21 +1902,21 @@
 					"data": {
 						"minifiedBytes": 4428662,
 						"minzippedBytes": 623370,
-						"time": 41.221685000000036,
+						"time": 47.63737400000002,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 2145385,
-						"minzippedBytes": 452489,
-						"time": 570.3818550000001,
+						"minifiedBytes": 2145420,
+						"minzippedBytes": 452437,
+						"time": 475.55063499999994,
 						"runs": 5
 					}
 				}
@@ -1933,7 +1930,7 @@
 					"data": {
 						"minifiedBytes": 2292191,
 						"minzippedBytes": 471635,
-						"time": 114.18527799999998,
+						"time": 123.608319,
 						"runs": 5
 					}
 				}
@@ -1951,14 +1948,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 2292860,
-						"minzippedBytes": 486195,
-						"time": 94.70838300000003,
+						"minifiedBytes": 2323749,
+						"minzippedBytes": 486674,
+						"time": 88.85237899999998,
 						"runs": 5
 					}
 				}
@@ -1972,7 +1969,7 @@
 					"data": {
 						"minifiedBytes": 2311465,
 						"minzippedBytes": 488464,
-						"time": 190.38428200000004,
+						"time": 216.24822800000004,
 						"runs": 5
 					}
 				}
@@ -1986,21 +1983,21 @@
 					"data": {
 						"minifiedBytes": 2248409,
 						"minzippedBytes": 482461,
-						"time": 8000.206998000001,
+						"time": 7373.670153,
 						"runs": 5
 					}
 				}
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 2120233,
-						"minzippedBytes": 450941,
-						"time": 150.15012299999998,
+						"minifiedBytes": 2117517,
+						"minzippedBytes": 449189,
+						"time": 143.31719399999997,
 						"runs": 5
 					}
 				}
@@ -2014,35 +2011,35 @@
 					"data": {
 						"minifiedBytes": 4449283,
 						"minzippedBytes": 626675,
-						"time": 6126.918287,
+						"time": 7036.784093,
 						"runs": 5
 					}
 				}
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 2244753,
 						"minzippedBytes": 457349,
-						"time": 4296.2335299999995,
+						"time": 4197.710404,
 						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 2420814,
 						"minzippedBytes": 474973,
-						"time": 1967.374502,
+						"time": 1851.8498590000002,
 						"runs": 5
 					}
 				}
@@ -2056,7 +2053,7 @@
 					"data": {
 						"minifiedBytes": 2226518,
 						"minzippedBytes": 453516,
-						"time": 6960.127983,
+						"time": 7157.192668000001,
 						"runs": 5
 					}
 				}
@@ -2070,7 +2067,7 @@
 					"data": {
 						"minifiedBytes": 2420587,
 						"minzippedBytes": 478572,
-						"time": 1666.913194,
+						"time": 1607.263579,
 						"runs": 5
 					}
 				}
@@ -2092,21 +2089,21 @@
 					"data": {
 						"minifiedBytes": 5853398,
 						"minzippedBytes": 1128072,
-						"time": 69.91832299999999,
+						"time": 80.62729300000001,
 						"runs": 5
 					}
 				}
 			},
 			"@swc/core": {
 				"minifierPath": "swc.ts",
-				"version": "1.16.22",
+				"version": "1.16.32",
 				"configHash": "45c2f2eb35",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 3307651,
-						"minzippedBytes": 859027,
-						"time": 1340.522962,
+						"minifiedBytes": 3306097,
+						"minzippedBytes": 857934,
+						"time": 1019.1892469999999,
 						"runs": 5
 					}
 				}
@@ -2120,7 +2117,7 @@
 					"data": {
 						"minifiedBytes": 3348076,
 						"minzippedBytes": 875768,
-						"time": 215.336187,
+						"time": 227.311595,
 						"runs": 5
 					}
 				}
@@ -2138,14 +2135,14 @@
 			},
 			"bun": {
 				"minifierPath": "bun.ts",
-				"version": "1.4.4",
+				"version": "1.5.0",
 				"configHash": "33e548f14b",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 3539389,
-						"minzippedBytes": 917662,
-						"time": 170.6835010000001,
+						"minifiedBytes": 3539314,
+						"minzippedBytes": 917671,
+						"time": 152.44914100000005,
 						"runs": 5
 					}
 				}
@@ -2159,7 +2156,7 @@
 					"data": {
 						"minifiedBytes": 3489448,
 						"minzippedBytes": 915559,
-						"time": 344.25690999999995,
+						"time": 367.96657600000003,
 						"runs": 5
 					}
 				}
@@ -2177,14 +2174,14 @@
 			},
 			"oxc-minify": {
 				"minifierPath": "oxc-minify.ts",
-				"version": "0.159.0",
+				"version": "0.164.0",
 				"configHash": "11b4ef4934",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
-						"minifiedBytes": 3318121,
-						"minzippedBytes": 846296,
-						"time": 353.25956599999995,
+						"minifiedBytes": 3296905,
+						"minzippedBytes": 838753,
+						"time": 397.49769200000003,
 						"runs": 5
 					}
 				}
@@ -2202,25 +2199,28 @@
 			},
 			"terser": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
-					"error": {
-						"message": "timeout"
+					"data": {
+						"minifiedBytes": 3344841,
+						"minzippedBytes": 853479,
+						"time": 8650.092634999999,
+						"runs": 5
 					}
 				}
 			},
 			"terser (no compress)": {
 				"minifierPath": "terser.ts",
-				"version": "5.51.2",
+				"version": "5.51.4",
 				"configHash": "edb54143a3",
 				"node": "v26.15.1",
 				"result": {
 					"data": {
 						"minifiedBytes": 3525593,
 						"minzippedBytes": 878642,
-						"time": 3441.486857,
+						"time": 3132.913515,
 						"runs": 5
 					}
 				}
@@ -2245,7 +2245,7 @@
 					"data": {
 						"minifiedBytes": 3538024,
 						"minzippedBytes": 876535,
-						"time": 2816.051884,
+						"time": 2645.415941,
 						"runs": 5
 					}
 				}
